@@ -1,146 +1,171 @@
-import React, { useMemo } from 'react'
-import { ArrowLeft, ChevronRight, Layers, Sparkles } from 'lucide-react'
+import React from 'react'
+import { ArrowLeft, ChevronRight } from 'lucide-react'
 import { CATEGORIES } from '../data/questions'
-import type { CategoryId, TarotQuestion } from '../types/tarot'
+import type { Category, CategoryId, SubCategory, TarotQuestion } from '../types/tarot'
 import { CategoryIcon } from './CategoryIcon'
 
-interface QuestionSelectorProps {
-  selectedCategoryId: CategoryId
-  selectedSubId: string
-  onSelectCategory: (id: CategoryId) => void
-  onSelectSubCategory: (subId: string) => void
-  onSelectQuestion: (q: TarotQuestion) => void
-  onBackHome: () => void
+const SHORT_TAGS: Record<CategoryId, string> = {
+  daily: '하루 · 주간 흐름',
+  love: '속마음 · 인연',
+  relationship: '소통 · 관계',
+  money: '재물 · 소비',
+  career: '이직 · 시험',
+  choice: 'Yes / No · 선택',
+  healing: '위로 · 마음 회복',
 }
 
-export const QuestionSelector: React.FC<QuestionSelectorProps> = ({
-  selectedCategoryId,
-  selectedSubId,
+/* Page 1: Big Category Selection */
+interface CategorySelectScreenProps {
+  onSelectCategory: (id: CategoryId) => void
+}
+
+export const CategorySelectScreen: React.FC<CategorySelectScreenProps> = ({
   onSelectCategory,
-  onSelectSubCategory,
-  onSelectQuestion,
-  onBackHome,
 }) => {
-  const activeCategory = useMemo(
-    () => CATEGORIES.find((c) => c.id === selectedCategoryId) ?? CATEGORIES[0],
-    [selectedCategoryId]
-  )
-
-  const activeSub = useMemo(
-    () =>
-      activeCategory.subCategories.find((s) => s.id === selectedSubId) ??
-      activeCategory.subCategories[0],
-    [activeCategory, selectedSubId]
-  )
-
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
-      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-        <button type="button" className="btn-ghost" onClick={onBackHome}>
-          <ArrowLeft size={16} />
-          <span>홈으로</span>
-        </button>
-        <span style={{ fontSize: '0.72rem', color: 'var(--text-muted)' }}>
-          대주제 › 중주제 › 질문
-        </span>
+    <div>
+      <div className="page-head">
+        <span className="step-badge">1단계 · 큰 주제</span>
+        <h1 className="page-title">어떤 고민을 비춰볼까요?</h1>
       </div>
 
-      {/* Step 1: Horizontally Swipeable Mobile Category Chips */}
-      <section>
-        <div className="eyebrow">
-          <Sparkles size={12} />
-          <span>1. 큰 주제 선택 (좌우 스크롤)</span>
-        </div>
-
-        <div className="h-scroll-strip" role="tablist" aria-label="타로 대주제">
-          {CATEGORIES.map((cat) => {
-            const isSelected = cat.id === activeCategory.id
-            return (
-              <button
-                key={cat.id}
-                type="button"
-                role="tab"
-                aria-selected={isSelected}
-                className={`cat-chip-btn ${isSelected ? 'selected' : ''}`}
-                style={{ '--cat-accent': cat.accent } as React.CSSProperties}
-                onClick={() => onSelectCategory(cat.id)}
-              >
-                <span style={{ color: cat.accent, display: 'inline-flex' }}>
-                  <CategoryIcon name={cat.iconName} size={15} />
-                </span>
-                <span>{cat.shortTitle}</span>
-              </button>
-            )
-          })}
-        </div>
-      </section>
-
-      {/* Step 2 & 3 Combined Glass Panel for Mobile Ergonomics */}
-      <section className="glass-panel" style={{ padding: '16px 14px' }}>
-        <div className="eyebrow" style={{ color: activeCategory.accent }}>
-          <Layers size={12} />
-          <span>2. {activeCategory.title}</span>
-        </div>
-
-        <div className="h-scroll-strip" role="tablist" aria-label="세부 주제" style={{ marginBottom: 8 }}>
-          {activeCategory.subCategories.map((sub) => {
-            const isActive = sub.id === activeSub.id
-            return (
-              <button
-                key={sub.id}
-                type="button"
-                role="tab"
-                aria-selected={isActive}
-                className={`sub-pill ${isActive ? 'active' : ''}`}
-                onClick={() => onSelectSubCategory(sub.id)}
-              >
-                {sub.title}
-              </button>
-            )
-          })}
-        </div>
-
-        <p style={{ margin: '0 0 14px', fontSize: '0.8rem', color: 'var(--text-secondary)' }}>
-          {activeSub.description}
-        </p>
-
-        <div className="eyebrow" style={{ marginBottom: 8 }}>
-          <span>3. 질문을 탭하면 필요한 카드 수가 안내돼요</span>
-        </div>
-
-        <div className="question-list">
-          {activeSub.questions.map((q) => (
+      <div className="category-grid-clean">
+        {CATEGORIES.map((cat, idx) => {
+          const isLastOdd = idx === CATEGORIES.length - 1 && CATEGORIES.length % 2 === 1
+          return (
             <button
-              key={q.id}
+              key={cat.id}
               type="button"
-              className="question-item"
-              onClick={() => onSelectQuestion(q)}
+              className={`category-tile ${isLastOdd ? 'span-full' : ''}`}
+              style={{ '--cat-accent': cat.accent } as React.CSSProperties}
+              onClick={() => onSelectCategory(cat.id)}
             >
-              <div className="question-top">
-                <div className="question-title">{q.title}</div>
-                <span className={`card-count-badge c${q.cardCount}`}>
-                  {q.cardCount}장
-                </span>
+              <div className="cat-icon-box">
+                <CategoryIcon name={cat.iconName} size={20} />
               </div>
-
-              <div style={{ fontSize: '0.79rem', color: 'var(--text-secondary)' }}>
-                {q.subtitle}
+              <div style={{ flex: 1, minWidth: 0 }}>
+                <div className="cat-tile-title">{cat.shortTitle}</div>
+                <div className="cat-tile-tag">{SHORT_TAGS[cat.id]}</div>
               </div>
-
-              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 6, marginTop: 2 }}>
-                <div className="slot-preview-row">
-                  {q.slots.map((slot, idx) => (
-                    <span key={slot.index} className="slot-chip">
-                      {idx + 1}.{slot.shortLabel}
-                    </span>
-                  ))}
-                </div>
-                <ChevronRight size={15} color="#E6C278" style={{ flexShrink: 0 }} />
-              </div>
+              {isLastOdd && <ChevronRight size={18} color="rgba(232,196,122,0.75)" />}
             </button>
-          ))}
-        </div>
-      </section>
+          )
+        })}
+      </div>
+    </div>
+  )
+}
+
+/* Page 2: Sub-Category Selection */
+interface SubCategorySelectScreenProps {
+  category: Category
+  onSelectSubCategory: (subId: string) => void
+  onBack: () => void
+}
+
+export const SubCategorySelectScreen: React.FC<SubCategorySelectScreenProps> = ({
+  category,
+  onSelectSubCategory,
+  onBack,
+}) => {
+  return (
+    <div>
+      <div className="page-nav-bar">
+        <button type="button" className="nav-back-btn" onClick={onBack}>
+          <ArrowLeft size={15} />
+          <span>큰 주제</span>
+        </button>
+      </div>
+
+      <div className="page-head">
+        <span className="step-badge" style={{ borderColor: category.accent, color: category.accent }}>
+          2단계 · {category.shortTitle}
+        </span>
+        <h1 className="page-title">세부 주제를 골라주세요</h1>
+      </div>
+
+      <div className="choice-stack">
+        {category.subCategories.map((sub) => (
+          <button
+            key={sub.id}
+            type="button"
+            className="choice-card"
+            onClick={() => onSelectSubCategory(sub.id)}
+          >
+            <div style={{ minWidth: 0 }}>
+              <div className="serif-title" style={{ fontSize: '1.06rem' }}>
+                {sub.title}
+              </div>
+              <div style={{ fontSize: '0.8rem', color: 'var(--text-muted)', marginTop: 4 }}>
+                {sub.questions.length}개 질문
+              </div>
+            </div>
+            <ChevronRight size={19} color="#E8C47A" style={{ flexShrink: 0 }} />
+          </button>
+        ))}
+      </div>
+    </div>
+  )
+}
+
+/* Page 3: Specific Question Selection */
+interface QuestionSelectScreenProps {
+  category: Category
+  subCategory: SubCategory
+  onSelectQuestion: (q: TarotQuestion) => void
+  onBack: () => void
+}
+
+export const QuestionSelectScreen: React.FC<QuestionSelectScreenProps> = ({
+  category,
+  subCategory,
+  onSelectQuestion,
+  onBack,
+}) => {
+  return (
+    <div>
+      <div className="page-nav-bar">
+        <button type="button" className="nav-back-btn" onClick={onBack}>
+          <ArrowLeft size={15} />
+          <span>{category.shortTitle}</span>
+        </button>
+      </div>
+
+      <div className="page-head">
+        <span className="step-badge" style={{ borderColor: category.accent, color: category.accent }}>
+          3단계 · {subCategory.title}
+        </span>
+        <h1 className="page-title">질문을 골라주세요</h1>
+      </div>
+
+      <div className="choice-stack">
+        {subCategory.questions.map((q) => (
+          <button
+            key={q.id}
+            type="button"
+            className="question-card"
+            onClick={() => onSelectQuestion(q)}
+          >
+            <div className="question-top">
+              <div className="question-title">{q.title}</div>
+              <span className={`card-count-badge c${q.cardCount}`}>
+                {q.cardCount}장
+              </span>
+            </div>
+
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
+              <div className="slot-preview-row">
+                {q.slots.map((slot, idx) => (
+                  <span key={slot.index} className="slot-chip">
+                    {idx + 1}. {slot.shortLabel}
+                  </span>
+                ))}
+              </div>
+              <ChevronRight size={17} color="#E8C47A" style={{ flexShrink: 0 }} />
+            </div>
+          </button>
+        ))}
+      </div>
     </div>
   )
 }

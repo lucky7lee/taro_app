@@ -133,6 +133,8 @@ export interface SavedReading {
 
 export type AppStep =
   | 'home'
+  | 'select-category'
+  | 'select-subcategory'
   | 'select-question'
   | 'write-note'
   | 'shuffle'

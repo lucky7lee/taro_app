@@ -11,7 +11,11 @@ import {
   saveReadingToHistory,
 } from './utils/storage'
 import { HomeScreen } from './components/HomeScreen'
-import { QuestionSelector } from './components/QuestionSelector'
+import {
+  CategorySelectScreen,
+  QuestionSelectScreen,
+  SubCategorySelectScreen,
+} from './components/QuestionSelector'
 import { PersonalNoteScreen } from './components/PersonalNoteScreen'
 import { ShuffleScreen } from './components/ShuffleScreen'
 import { CardPickerScreen, type DealtDeckCard } from './components/CardPickerScreen'
@@ -32,12 +36,14 @@ function shuffleAndDealDeck(allowReversed: boolean, dealCount = 22): DealtDeckCa
   }))
 }
 
-const FLOW_STEPS: Array<{ step: AppStep; label: string }> = [
-  { step: 'select-question', label: '질문 선택' },
-  { step: 'write-note', label: '이야기 적기' },
-  { step: 'shuffle', label: '카드 섞기' },
-  { step: 'pick-cards', label: '카드 뽑기' },
-  { step: 'result', label: '해석 보기' },
+const PROGRESS_STEPS: AppStep[] = [
+  'select-category',
+  'select-subcategory',
+  'select-question',
+  'write-note',
+  'shuffle',
+  'pick-cards',
+  'result',
 ]
 
 export default function App() {
@@ -74,13 +80,9 @@ export default function App() {
     setAllowReversed((prev) => !prev)
   }
 
-  const handleStartSelect = (categoryId?: CategoryId) => {
+  const handleStartCategorySelect = () => {
     soundEngine.playSoftTap()
-    const targetCatId = categoryId ?? selectedCategoryId
-    const cat = getCategoryById(targetCatId) ?? CATEGORIES[0]
-    setSelectedCategoryId(cat.id)
-    setSelectedSubId(cat.subCategories[0].id)
-    setStep('select-question')
+    setStep('select-category')
     scrollToTop()
   }
 
@@ -102,6 +104,15 @@ export default function App() {
     const cat = getCategoryById(id) ?? CATEGORIES[0]
     setSelectedCategoryId(cat.id)
     setSelectedSubId(cat.subCategories[0].id)
+    setStep('select-subcategory')
+    scrollToTop()
+  }
+
+  const handleSelectSubCategory = (subId: string) => {
+    soundEngine.playSoftTap()
+    setSelectedSubId(subId)
+    setStep('select-question')
+    scrollToTop()
   }
 
   const handleSelectQuestion = (q: TarotQuestion) => {
@@ -171,7 +182,7 @@ export default function App() {
       id: `reading-${Date.now()}`,
       timestamp: Date.now(),
       categoryId: selectedQuestion.categoryId,
-      categoryTitle: meta?.category.title ?? '타로 리딩',
+      categoryTitle: meta?.category.shortTitle ?? '타로',
       subCategoryTitle: meta?.subCategory.title ?? '',
       questionId: selectedQuestion.id,
       questionTitle: selectedQuestion.title,
@@ -230,14 +241,21 @@ export default function App() {
     setPickedCards([])
     setPickedDeckIndices([])
     setUserNote('')
-    setStep('select-question')
+    setStep('select-category')
     scrollToTop()
   }
 
-  const activeQuestionMeta = useMemo(() => {
-    if (!selectedQuestion) return null
-    return getSubCategoryById(selectedQuestion.subCategoryId) ?? null
-  }, [selectedQuestion])
+  const activeCategory = useMemo(
+    () => getCategoryById(selectedCategoryId) ?? CATEGORIES[0],
+    [selectedCategoryId]
+  )
+
+  const activeSubCategory = useMemo(
+    () =>
+      activeCategory.subCategories.find((s) => s.id === selectedSubId) ??
+      activeCategory.subCategories[0],
+    [activeCategory, selectedSubId]
+  )
 
   const readingResult = useMemo(() => {
     if (step !== 'result' || !selectedQuestion || pickedCards.length !== selectedQuestion.cardCount) {
@@ -246,7 +264,8 @@ export default function App() {
     return generateFullReading(selectedQuestion, pickedCards)
   }, [step, selectedQuestion, pickedCards])
 
-  const activeFlowIndex = FLOW_STEPS.findIndex((f) => f.step === step)
+  const progressIdx = PROGRESS_STEPS.indexOf(step)
+  const progressPct = progressIdx >= 0 ? ((progressIdx + 1) / PROGRESS_STEPS.length) * 100 : 0
   const showBottomNav = step === 'home' || step === 'encyclopedia'
   const hasStickyCta = step === 'write-note' || step === 'shuffle' || step === 'pick-cards'
 
@@ -256,109 +275,86 @@ export default function App() {
 
       <div className="app-viewport">
         <div className="app-shell">
-          {/* Compact Mobile Header */}
+          {/* Clean Top App Header with Prominent Home Button on all sub-pages */}
           <header className="app-header">
             <div className="header-inner">
               <button type="button" className="brand-btn" onClick={handleGoHome}>
                 <span className="brand-mark">
                   <Sparkles size={15} />
                 </span>
-                <span className="brand-title">
-                  <span className="brand-en">ARCANA ATELIER</span>
-                  <span className="brand-ko">별빛 타로 아틀리에</span>
-                </span>
+                <span className="brand-name">별빛 타로</span>
               </button>
 
               <div className="header-actions">
-                <button
-                  type="button"
-                  className="icon-circle-btn"
-                  onClick={() => {
-                    soundEngine.playSoftTap()
-                    setHistoryOpen(true)
-                  }}
-                  aria-label="나의 타로 기록"
-                  title="나의 타로 기록"
-                >
-                  <Clock size={16} />
-                  {savedReadings.length > 0 && (
-                    <span className="badge-dot">{savedReadings.length}</span>
-                  )}
-                </button>
+                {step !== 'home' && (
+                  <button type="button" className="nav-home-btn" onClick={handleGoHome}>
+                    <Home size={15} />
+                    <span>홈으로</span>
+                  </button>
+                )}
 
                 <button
                   type="button"
                   className="icon-circle-btn"
                   onClick={toggleSound}
                   aria-label={soundEnabled ? '효과음 끄기' : '효과음 켜기'}
-                  title={soundEnabled ? '효과음 켜짐' : '효과음 꺼짐'}
                 >
                   {soundEnabled ? <Volume2 size={16} /> : <VolumeX size={16} />}
                 </button>
               </div>
             </div>
 
-            {/* Compact 5-Segment Progress Strip */}
-            {activeFlowIndex >= 0 && (
-              <div className="mobile-step-strip" aria-label="타로 진행 단계">
-                <div className="step-segments">
-                  {FLOW_STEPS.map((item, idx) => (
-                    <div
-                      key={item.step}
-                      className={`step-seg ${idx < activeFlowIndex ? 'done' : idx === activeFlowIndex ? 'active' : ''}`}
-                    />
-                  ))}
-                </div>
-                <div className="step-meta-row">
-                  <span style={{ color: 'var(--gold-bright)', fontWeight: 600 }}>
-                    {activeFlowIndex + 1} / {FLOW_STEPS.length} · {FLOW_STEPS[activeFlowIndex].label}
-                  </span>
-                  {selectedQuestion && activeFlowIndex >= 1 && (
-                    <span style={{ color: 'var(--text-muted)' }}>
-                      {selectedQuestion.cardCount}장 스프레드
-                    </span>
-                  )}
+            {progressIdx >= 0 && (
+              <div className="progress-strip">
+                <div className="progress-track">
+                  <div className="progress-fill" style={{ width: `${progressPct}%` }} />
                 </div>
               </div>
             )}
           </header>
 
-          {/* Main Mobile Screen Content */}
+          {/* Main Screen Content */}
           <main className={`main-container ${hasStickyCta ? 'with-sticky-cta' : ''}`}>
             {step === 'home' && (
               <HomeScreen
                 allowReversed={allowReversed}
                 onToggleReversed={handleToggleReversed}
-                onStartSelect={handleStartSelect}
+                onStartSelect={handleStartCategorySelect}
                 onQuickDaily={handleQuickDaily}
-                onOpenEncyclopedia={() => {
+              />
+            )}
+
+            {step === 'select-category' && (
+              <CategorySelectScreen onSelectCategory={handleSelectCategory} />
+            )}
+
+            {step === 'select-subcategory' && (
+              <SubCategorySelectScreen
+                category={activeCategory}
+                onSelectSubCategory={handleSelectSubCategory}
+                onBack={() => {
                   soundEngine.playSoftTap()
-                  setStep('encyclopedia')
+                  setStep('select-category')
                   scrollToTop()
                 }}
-                recentReadings={savedReadings}
-                onOpenSavedReading={handleOpenSavedReading}
               />
             )}
 
             {step === 'select-question' && (
-              <QuestionSelector
-                selectedCategoryId={selectedCategoryId}
-                selectedSubId={selectedSubId}
-                onSelectCategory={handleSelectCategory}
-                onSelectSubCategory={(subId) => {
-                  soundEngine.playSoftTap()
-                  setSelectedSubId(subId)
-                }}
+              <QuestionSelectScreen
+                category={activeCategory}
+                subCategory={activeSubCategory}
                 onSelectQuestion={handleSelectQuestion}
-                onBackHome={handleGoHome}
+                onBack={() => {
+                  soundEngine.playSoftTap()
+                  setStep('select-subcategory')
+                  scrollToTop()
+                }}
               />
             )}
 
-            {step === 'write-note' && selectedQuestion && activeQuestionMeta && (
+            {step === 'write-note' && selectedQuestion && (
               <PersonalNoteScreen
-                category={activeQuestionMeta.category}
-                subCategory={activeQuestionMeta.subCategory}
                 question={selectedQuestion}
                 userNote={userNote}
                 onChangeNote={setUserNote}
@@ -404,23 +400,21 @@ export default function App() {
               />
             )}
 
-            {step === 'result' && readingResult && activeQuestionMeta && (
+            {step === 'result' && readingResult && (
               <ResultScreen
                 reading={readingResult}
-                categoryTitle={activeQuestionMeta.category.title}
-                subCategoryTitle={activeQuestionMeta.subCategory.title}
                 userNote={userNote}
                 onGoHome={handleGoHome}
                 onDrawAnother={handleDrawAnother}
               />
             )}
 
-            {step === 'encyclopedia' && <EncyclopediaScreen onBackHome={handleGoHome} />}
+            {step === 'encyclopedia' && <EncyclopediaScreen />}
           </main>
 
-          {/* Smartphone Native Bottom Tab Navigation */}
+          {/* Clean Bottom Navigation */}
           {showBottomNav && (
-            <nav className="bottom-nav" aria-label="하단 내비게이션">
+            <nav className="bottom-nav" aria-label="하단 메뉴">
               <button
                 type="button"
                 className={`bottom-nav-btn ${step === 'home' ? 'active' : ''}`}
@@ -433,10 +427,10 @@ export default function App() {
               <button
                 type="button"
                 className="bottom-nav-btn"
-                onClick={() => handleStartSelect()}
+                onClick={handleStartCategorySelect}
               >
                 <Compass size={19} />
-                <span>고민 뽑기</span>
+                <span>질문</span>
               </button>
 
               <button
@@ -449,7 +443,7 @@ export default function App() {
                 }}
               >
                 <BookOpen size={19} />
-                <span>78장 도감</span>
+                <span>도감</span>
               </button>
 
               <button
@@ -461,7 +455,7 @@ export default function App() {
                 }}
               >
                 <Clock size={19} />
-                <span>기록{savedReadings.length > 0 ? ` (${savedReadings.length})` : ''}</span>
+                <span>기록{savedReadings.length > 0 ? `(${savedReadings.length})` : ''}</span>
               </button>
             </nav>
           )}

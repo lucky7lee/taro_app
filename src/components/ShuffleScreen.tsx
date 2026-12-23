@@ -28,7 +28,7 @@ export const ShuffleScreen: React.FC<ShuffleScreenProps> = ({
   useEffect(() => {
     const timer = window.setTimeout(() => {
       setIsShuffling(false)
-    }, 1050)
+    }, 1000)
     return () => window.clearTimeout(timer)
   }, [])
 
@@ -38,14 +38,14 @@ export const ShuffleScreen: React.FC<ShuffleScreenProps> = ({
     onShuffleAction()
     window.setTimeout(() => {
       setIsShuffling(false)
-    }, 900)
+    }, 850)
   }
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-        <button type="button" className="btn-ghost" onClick={onBack}>
-          <ArrowLeft size={16} />
+    <div>
+      <div className="page-nav-bar">
+        <button type="button" className="nav-back-btn" onClick={onBack}>
+          <ArrowLeft size={15} />
           <span>이전</span>
         </button>
 
@@ -55,35 +55,32 @@ export const ShuffleScreen: React.FC<ShuffleScreenProps> = ({
           onClick={onToggleReversed}
         >
           <span className="toggle-switch" />
-          <span>역방향 {allowReversed ? '포함' : '제외'}</span>
+          <span>역방향</span>
         </button>
       </div>
 
       <section className="glass-panel shuffle-stage">
-        <div className="eyebrow">
-          <Sparkles size={12} />
-          <span>78장 덱 셔플 · {shuffleCount}회 섞음</span>
-        </div>
+        <span className="step-badge" style={{ marginBottom: 2 }}>
+          78장 셔플 · {shuffleCount}회
+        </span>
 
-        <h2 className="serif-title" style={{ fontSize: '1.22rem' }}>
-          질문을 마음속으로 되뇌며
-          <br />
-          카드를 섞어 주세요
-        </h2>
+        <h1 className="serif-title" style={{ fontSize: '1.22rem' }}>
+          질문을 떠올리며 카드를 섞어주세요
+        </h1>
 
-        <p style={{ margin: '8px 0 0', fontSize: '0.82rem', color: 'var(--gold-bright)', fontWeight: 600 }}>
+        <div style={{ fontSize: '0.84rem', color: 'var(--gold-bright)', fontWeight: 600 }}>
           {question.title}
-        </p>
+        </div>
 
         {userNote.trim() && (
           <div
             style={{
-              margin: '10px auto 0',
+              width: '100%',
               padding: '8px 12px',
               borderRadius: 10,
-              background: 'rgba(230, 194, 120, 0.08)',
-              border: '1px solid rgba(230, 194, 120, 0.22)',
-              fontSize: '0.78rem',
+              background: 'rgba(232, 196, 122, 0.08)',
+              border: '1px solid rgba(232, 196, 122, 0.22)',
+              fontSize: '0.8rem',
               color: 'var(--text-secondary)',
             }}
           >
@@ -91,7 +88,6 @@ export const ShuffleScreen: React.FC<ShuffleScreenProps> = ({
           </div>
         )}
 
-        {/* Animated Card Stack */}
         <div className={`shuffle-deck-arena ${isShuffling ? 'shuffling' : ''}`}>
           {[0, 1, 2, 3, 4].map((idx) => (
             <div
@@ -109,19 +105,16 @@ export const ShuffleScreen: React.FC<ShuffleScreenProps> = ({
           ))}
         </div>
 
-        <p style={{ margin: 0, fontSize: '0.82rem', color: 'var(--gold)' }}>
-          {isShuffling
-            ? '78장의 카드가 질문에 공명하며 섞이고 있습니다...'
-            : `준비가 되셨다면 카드를 펼쳐 ${question.cardCount}장을 골라주세요.`}
-        </p>
+        <div style={{ fontSize: '0.82rem', color: 'var(--text-secondary)' }}>
+          {isShuffling ? '카드를 섞고 있습니다...' : `카드를 펼쳐 ${question.cardCount}장을 골라주세요`}
+        </div>
       </section>
 
-      {/* Thumb-Zone Sticky Action Bar */}
       <div className="sticky-action-bar">
         <button
           type="button"
           className="btn-secondary"
-          style={{ flex: '0 0 auto', padding: '12px 14px', fontSize: '0.85rem' }}
+          style={{ flex: '0 0 auto', padding: '12px 15px' }}
           onClick={triggerShuffle}
           disabled={isShuffling}
         >
@@ -137,7 +130,7 @@ export const ShuffleScreen: React.FC<ShuffleScreenProps> = ({
           disabled={isShuffling}
         >
           <Sparkles size={16} />
-          <span>카드 펼치고 {question.cardCount}장 뽑기</span>
+          <span>{question.cardCount}장 뽑으러 가기</span>
           <ArrowRight size={15} />
         </button>
       </div>

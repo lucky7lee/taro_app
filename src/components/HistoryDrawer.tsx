@@ -40,17 +40,21 @@ export const HistoryDrawer: React.FC<HistoryDrawerProps> = ({
               나의 타로 기록 ({readings.length})
             </h3>
           </div>
-          <button type="button" className="btn-ghost" onClick={onClose} aria-label="닫기">
-            <X size={18} />
+          <button
+            type="button"
+            className="icon-circle-btn"
+            style={{ width: 32, height: 32 }}
+            onClick={onClose}
+            aria-label="닫기"
+          >
+            <X size={16} />
           </button>
         </div>
 
         <div style={{ flex: 1, overflowY: 'auto', padding: 16, display: 'flex', flexDirection: 'column', gap: 10 }}>
           {readings.length === 0 ? (
             <div style={{ textAlign: 'center', padding: '48px 16px', color: 'var(--text-muted)', fontSize: '0.88rem' }}>
-              아직 저장된 타로 리딩이 없습니다.
-              <br />
-              첫 리딩을 완료하면 이 기기에만 안전하게 기록됩니다.
+              저장된 타로 기록이 없습니다.
             </div>
           ) : (
             readings.map((entry) => {
@@ -104,11 +108,11 @@ export const HistoryDrawer: React.FC<HistoryDrawerProps> = ({
                   <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: 2 }}>
                     <button
                       type="button"
-                      className="btn-ghost"
-                      style={{ fontSize: '0.74rem', padding: '4px 8px', color: 'var(--rose)' }}
+                      className="nav-back-btn"
+                      style={{ height: 30, fontSize: '0.73rem', padding: '0 10px', color: 'var(--rose)', borderColor: 'rgba(230,152,170,0.35)' }}
                       onClick={() => onDeleteReading(entry.id)}
                     >
-                      <Trash2 size={13} />
+                      <Trash2 size={12} />
                       <span>삭제</span>
                     </button>
                   </div>
