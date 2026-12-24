@@ -21,56 +21,70 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
   const moonCard = TAROT_DECK[18]
 
   return (
-    <section className="home-minimal">
-      <div className="hero-card-fan" aria-hidden="true">
-        <div className="hero-mini-card left">
-          <TarotCardFace card={moonCard} />
-        </div>
-        <div className="hero-mini-card center">
-          <TarotCardFace card={starCard} />
-        </div>
-        <div className="hero-mini-card right">
-          <TarotCardFace card={sunCard} />
+    <section className="home-atelier">
+      {/* Celestial Arch Showcase */}
+      <div className="home-celestial-stage">
+        <div className="celestial-halo" aria-hidden="true" />
+        <div className="celestial-ring" aria-hidden="true" />
+
+        <div className="hero-card-fan" aria-hidden="true">
+          <div className="hero-mini-card left">
+            <TarotCardFace card={moonCard} />
+          </div>
+          <div className="hero-mini-card center">
+            <TarotCardFace card={starCard} />
+          </div>
+          <div className="hero-mini-card right">
+            <TarotCardFace card={sunCard} />
+          </div>
         </div>
       </div>
 
-      <div>
+      {/* Luxury Title Block */}
+      <div className="home-brand-block">
+        <div className="home-kicker">✦ ARCANA ATELIER ✦</div>
         <h1 className="serif-title home-title">별빛 타로</h1>
-        <p className="home-subtitle">오늘의 마음을 비추는 78장의 카드</p>
+        <p className="home-subtitle">78장의 정통 카드가 비추는 오늘의 답</p>
       </div>
 
-      <div className="home-cta-stack">
+      {/* Tactile Luxury Action Dock */}
+      <div className="home-control-card">
         <button
           type="button"
-          className="btn-primary"
-          style={{ width: '100%' }}
+          className="btn-primary home-primary-cta"
           onClick={onStartSelect}
         >
-          <Sparkles size={17} />
+          <Sparkles size={18} />
           <span>고민별 질문 고르기</span>
-          <ArrowRight size={16} />
+          <ArrowRight size={17} />
         </button>
 
         <button
           type="button"
-          className="btn-secondary"
-          style={{ width: '100%' }}
+          className="btn-secondary home-secondary-cta"
           onClick={onQuickDaily}
         >
-          <Star size={16} color="#E8C47A" />
+          <Star size={16} color="#F2CE82" />
           <span>오늘의 운세 1장</span>
         </button>
-      </div>
 
-      <button
-        type="button"
-        className={`toggle-chip ${allowReversed ? 'on' : ''}`}
-        onClick={onToggleReversed}
-        aria-pressed={allowReversed}
-      >
-        <span className="toggle-switch" />
-        <span>역방향 포함</span>
-      </button>
+        <div className="home-option-row">
+          <div className="home-option-label">
+            <span>역방향 포함</span>
+            <small>{allowReversed ? '정·역 156가지 해석' : '정방향 78가지 해석'}</small>
+          </div>
+          <button
+            type="button"
+            className={`toggle-chip ${allowReversed ? 'on' : ''}`}
+            onClick={onToggleReversed}
+            aria-pressed={allowReversed}
+            aria-label="역방향 카드 포함 여부"
+          >
+            <span className="toggle-switch" />
+            <span>{allowReversed ? 'ON' : 'OFF'}</span>
+          </button>
+        </div>
+      </div>
     </section>
   )
 }

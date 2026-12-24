@@ -1,14 +1,17 @@
 import React, { useState } from 'react'
 import {
   Check,
+  Clock,
   Compass,
   Copy,
   Download,
+  Eye,
   Home,
   Layers,
   Quote,
   RefreshCw,
   Share2,
+  ShieldAlert,
   Sparkles,
   X,
 } from 'lucide-react'
@@ -246,7 +249,7 @@ export const ResultScreen: React.FC<ResultScreenProps> = ({
         </div>
       </section>
 
-      {/* Per-Card Detailed Interpretation with Clean Segmented Tabs */}
+      {/* Per-Card Detailed Interpretation Tabs */}
       <section id="detail-reading-section" style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
         {reading.positionReadings.length > 1 && (
           <div
@@ -328,11 +331,67 @@ export const ResultScreen: React.FC<ResultScreenProps> = ({
         })}
       </section>
 
-      {/* Multi-Card Synergy Insights */}
+      {/* Authentic Tarot Timing Forecast & Missing Element Balance */}
+      <section className="glass-panel" style={{ padding: '18px 16px', display: 'flex', flexDirection: 'column', gap: 12 }}>
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
+          <div style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: '0.82rem', fontWeight: 700, color: 'var(--gold-bright)' }}>
+            <Clock size={14} />
+            <span>예상 흐름 시기</span>
+          </div>
+          <span className="slot-chip" style={{ color: 'var(--gold-bright)', border: '1px solid rgba(232,196,122,0.34)' }}>
+            {reading.timingForecast.paceLabel}
+          </span>
+        </div>
+
+        <div className="serif-title" style={{ fontSize: '1rem' }}>
+          {reading.timingForecast.windowLabel}
+        </div>
+        <p style={{ margin: 0, fontSize: '0.85rem', color: 'var(--text-secondary)', lineHeight: 1.65 }}>
+          {reading.timingForecast.detail}
+        </p>
+
+        <div style={{ paddingTop: 12, borderTop: '1px solid var(--border-subtle)' }}>
+          <div style={{ fontSize: '0.76rem', color: 'var(--sky)', fontWeight: 700, marginBottom: 4 }}>
+            ✦ 균형 보완 포인트
+          </div>
+          <p style={{ margin: 0, fontSize: '0.84rem', color: 'var(--text-secondary)', lineHeight: 1.62 }}>
+            {reading.missingElementAdvice}
+          </p>
+        </div>
+      </section>
+
+      {/* Shadow Card (Bottom of the 78-card Deck — Authentic Tarot Master Reading!) */}
+      {reading.shadowCardInsight && (
+        <section className="glass-panel" style={{ padding: '18px 16px' }}>
+          <div style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: '0.78rem', fontWeight: 700, color: '#D3B2FA', marginBottom: 10 }}>
+            <Eye size={14} />
+            <span>덱 바닥의 숨은 카드 (무의식 배경)</span>
+          </div>
+
+          <div style={{ display: 'flex', gap: 14, alignItems: 'flex-start' }}>
+            <div style={{ width: 82, flexShrink: 0 }}>
+              <TarotCardFace
+                card={reading.shadowCardInsight.card}
+                isReversed={reading.shadowCardInsight.isReversed}
+              />
+            </div>
+            <div style={{ flex: 1, minWidth: 0 }}>
+              <div className="serif-title" style={{ fontSize: '0.96rem', color: 'var(--gold-bright)', marginBottom: 5 }}>
+                {reading.shadowCardInsight.headline}
+              </div>
+              <p style={{ margin: 0, fontSize: '0.83rem', color: 'var(--text-secondary)', lineHeight: 1.65 }}>
+                {reading.shadowCardInsight.message}
+              </p>
+            </div>
+          </div>
+        </section>
+      )}
+
+      {/* Multi-Card Synergy Insights (All Real Tarot Patterns!) */}
       {reading.synergies.length > 0 && (
         <section style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-          <div style={{ fontSize: '0.88rem', fontWeight: 700, fontFamily: 'var(--font-serif)', paddingLeft: 2 }}>
-            카드 조합 분석
+          <div style={{ fontSize: '0.9rem', fontWeight: 700, fontFamily: 'var(--font-serif)', paddingLeft: 2 }}>
+            카드 조합 & 정통 시너지 분석
           </div>
           <div className="synergy-stack">
             {reading.synergies.map((syn, idx) => (
@@ -351,6 +410,35 @@ export const ResultScreen: React.FC<ResultScreenProps> = ({
           </div>
         </section>
       )}
+
+      {/* Do & Don't Practical Advice */}
+      <section className="glass-panel" style={{ padding: '18px 16px', display: 'flex', flexDirection: 'column', gap: 10 }}>
+        <div className="advice-callout">
+          <strong style={{ color: '#b4f0cd' }}>
+            <Sparkles size={13} style={{ verticalAlign: '-2px', marginRight: 4 }} />
+            추천 행동 ·{' '}
+          </strong>
+          {reading.doGuide}
+        </div>
+
+        <div
+          style={{
+            padding: '12px 14px',
+            borderRadius: 12,
+            background: 'rgba(230, 152, 170, 0.09)',
+            borderLeft: '3px solid var(--rose)',
+            fontSize: '0.86rem',
+            color: 'var(--text-primary)',
+            lineHeight: 1.62,
+          }}
+        >
+          <strong style={{ color: '#fac4d1' }}>
+            <ShieldAlert size={13} style={{ verticalAlign: '-2px', marginRight: 4 }} />
+            주의할 태도 ·{' '}
+          </strong>
+          {reading.dontGuide}
+        </div>
+      </section>
 
       {/* Affirmation */}
       <section className="affirmation-banner">

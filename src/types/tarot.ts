@@ -129,6 +129,10 @@ export interface SavedReading {
     isReversed: boolean
     slotIndex: number
   }>
+  shadowCard?: {
+    cardId: string
+    isReversed: boolean
+  }
 }
 
 export type AppStep =

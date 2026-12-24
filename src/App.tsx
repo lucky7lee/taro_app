@@ -2,7 +2,7 @@ import React, { useCallback, useMemo, useState } from 'react'
 import { BookOpen, Clock, Compass, Home, Sparkles, Volume2, VolumeX } from 'lucide-react'
 import { CATEGORIES, getCategoryById, getQuestionById, getSubCategoryById } from './data/questions'
 import { getCardById, TAROT_DECK } from './data/deck'
-import type { AppStep, CategoryId, DrawnCard, SavedReading, TarotQuestion } from './types/tarot'
+import type { AppStep, CategoryId, DrawnCard, SavedReading, TarotCard, TarotQuestion } from './types/tarot'
 import { generateFullReading } from './utils/readingEngine'
 import { soundEngine } from './utils/sound'
 import {
@@ -23,15 +23,15 @@ import { ResultScreen } from './components/ResultScreen'
 import { HistoryDrawer } from './components/HistoryDrawer'
 import { EncyclopediaScreen } from './components/EncyclopediaScreen'
 
-function shuffleAndDealDeck(allowReversed: boolean, dealCount = 22): DealtDeckCard[] {
+function shuffleFull78Deck(allowReversed: boolean): DealtDeckCard[] {
   const copy = [...TAROT_DECK]
   for (let i = copy.length - 1; i > 0; i--) {
     const j = Math.floor(Math.random() * (i + 1))
     ;[copy[i], copy[j]] = [copy[j], copy[i]]
   }
-  return copy.slice(0, dealCount).map((card, idx) => ({
+  return copy.map((card, idx) => ({
     card,
-    isReversed: allowReversed ? Math.random() < 0.34 : false,
+    isReversed: allowReversed ? Math.random() < 0.35 : false,
     deckIndex: idx,
   }))
 }
@@ -58,6 +58,7 @@ export default function App() {
   const [dealtDeck, setDealtDeck] = useState<DealtDeckCard[]>([])
   const [pickedCards, setPickedCards] = useState<DrawnCard[]>([])
   const [pickedDeckIndices, setPickedDeckIndices] = useState<number[]>([])
+  const [shadowCard, setShadowCard] = useState<{ card: TarotCard; isReversed: boolean } | undefined>(undefined)
 
   const [savedReadings, setSavedReadings] = useState<SavedReading[]>(() => loadSavedReadings())
   const [historyOpen, setHistoryOpen] = useState(false)
@@ -95,6 +96,7 @@ export default function App() {
     setUserNote('')
     setPickedCards([])
     setPickedDeckIndices([])
+    setShadowCard(undefined)
     setStep('write-note')
     scrollToTop()
   }
@@ -121,29 +123,32 @@ export default function App() {
     setUserNote('')
     setPickedCards([])
     setPickedDeckIndices([])
+    setShadowCard(undefined)
     setStep('write-note')
     scrollToTop()
   }
 
   const handleEnterShuffle = () => {
     soundEngine.playShuffle()
-    setDealtDeck(shuffleAndDealDeck(allowReversed))
+    setDealtDeck(shuffleFull78Deck(allowReversed))
     setPickedCards([])
     setPickedDeckIndices([])
+    setShadowCard(undefined)
     setStep('shuffle')
     scrollToTop()
   }
 
   const handleManualShuffle = () => {
     soundEngine.playShuffle()
-    setDealtDeck(shuffleAndDealDeck(allowReversed))
+    setDealtDeck(shuffleFull78Deck(allowReversed))
   }
 
   const handleProceedToPick = () => {
     soundEngine.playSoftTap()
-    setDealtDeck(shuffleAndDealDeck(allowReversed))
+    setDealtDeck(shuffleFull78Deck(allowReversed))
     setPickedCards([])
     setPickedDeckIndices([])
+    setShadowCard(undefined)
     setStep('pick-cards')
     scrollToTop()
   }
@@ -177,6 +182,15 @@ export default function App() {
     if (!selectedQuestion || pickedCards.length < selectedQuestion.cardCount) return
     soundEngine.playReveal()
 
+    // Authentic bottom-of-the-deck Shadow Card (unpicked bottom card of shuffled 78-card deck)
+    const remainingBottom = [...dealtDeck]
+      .reverse()
+      .find((d) => !pickedDeckIndices.includes(d.deckIndex))
+    const resolvedShadow = remainingBottom
+      ? { card: remainingBottom.card, isReversed: remainingBottom.isReversed }
+      : undefined
+    setShadowCard(resolvedShadow)
+
     const meta = getSubCategoryById(selectedQuestion.subCategoryId)
     const entry: SavedReading = {
       id: `reading-${Date.now()}`,
@@ -192,6 +206,9 @@ export default function App() {
         isReversed: d.isReversed,
         slotIndex: d.slot.index,
       })),
+      shadowCard: resolvedShadow
+        ? { cardId: resolvedShadow.card.id, isReversed: resolvedShadow.isReversed }
+        : undefined,
     }
 
     setSavedReadings(saveReadingToHistory(entry))
@@ -216,12 +233,19 @@ export default function App() {
     }
     if (reconstructed.length === 0) return
 
+    const savedShadowCard = entry.shadowCard ? getCardById(entry.shadowCard.cardId) : undefined
+
     soundEngine.playSoftTap()
     setSelectedCategoryId(q.categoryId)
     setSelectedSubId(q.subCategoryId)
     setSelectedQuestion(q)
     setUserNote(entry.userNote)
     setPickedCards(reconstructed)
+    setShadowCard(
+      savedShadowCard && entry.shadowCard
+        ? { card: savedShadowCard, isReversed: entry.shadowCard.isReversed }
+        : undefined
+    )
     setStep('result')
     scrollToTop()
   }
@@ -241,6 +265,7 @@ export default function App() {
     setPickedCards([])
     setPickedDeckIndices([])
     setUserNote('')
+    setShadowCard(undefined)
     setStep('select-category')
     scrollToTop()
   }
@@ -261,8 +286,8 @@ export default function App() {
     if (step !== 'result' || !selectedQuestion || pickedCards.length !== selectedQuestion.cardCount) {
       return null
     }
-    return generateFullReading(selectedQuestion, pickedCards)
-  }, [step, selectedQuestion, pickedCards])
+    return generateFullReading(selectedQuestion, pickedCards, shadowCard)
+  }, [step, selectedQuestion, pickedCards, shadowCard])
 
   const progressIdx = PROGRESS_STEPS.indexOf(step)
   const progressPct = progressIdx >= 0 ? ((progressIdx + 1) / PROGRESS_STEPS.length) * 100 : 0
@@ -275,24 +300,26 @@ export default function App() {
 
       <div className="app-viewport">
         <div className="app-shell">
-          {/* Clean Top App Header with Prominent Home Button on all sub-pages */}
+          {/* Header: [별빛 타로] + [홈으로] grouped immediately next to brand, Speaker on far side */}
           <header className="app-header">
             <div className="header-inner">
-              <button type="button" className="brand-btn" onClick={handleGoHome}>
-                <span className="brand-mark">
-                  <Sparkles size={15} />
-                </span>
-                <span className="brand-name">별빛 타로</span>
-              </button>
+              <div className="header-brand-group">
+                <button type="button" className="brand-btn" onClick={handleGoHome}>
+                  <span className="brand-mark">
+                    <Sparkles size={15} />
+                  </span>
+                  <span className="brand-name">별빛 타로</span>
+                </button>
 
-              <div className="header-actions">
                 {step !== 'home' && (
                   <button type="button" className="nav-home-btn" onClick={handleGoHome}>
-                    <Home size={15} />
+                    <Home size={14} />
                     <span>홈으로</span>
                   </button>
                 )}
+              </div>
 
+              <div className="header-actions">
                 <button
                   type="button"
                   className="icon-circle-btn"

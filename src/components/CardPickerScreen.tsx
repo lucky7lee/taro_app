@@ -1,4 +1,4 @@
-import React, { useState } from 'react'
+import React, { useRef, useState } from 'react'
 import { ArrowLeft, ArrowRight, RotateCcw, Sparkles } from 'lucide-react'
 import type { DrawnCard, TarotCard, TarotQuestion } from '../types/tarot'
 import { TarotCardBack, TarotCardFace } from './TarotCardArtwork'
@@ -31,10 +31,19 @@ export const CardPickerScreen: React.FC<CardPickerScreenProps> = ({
   onBackToShuffle,
 }) => {
   const [previewCard, setPreviewCard] = useState<DrawnCard | null>(null)
+  const scrollRef = useRef<HTMLDivElement | null>(null)
+
   const requiredCount = question.cardCount
   const remaining = requiredCount - pickedCards.length
   const isComplete = remaining <= 0
   const nextSlot = question.slots[pickedCards.length]
+
+  const scrollDeckTo = (ratio: number) => {
+    const el = scrollRef.current
+    if (!el) return
+    const maxScroll = el.scrollWidth - el.clientWidth
+    el.scrollTo({ left: maxScroll * ratio, behavior: 'smooth' })
+  }
 
   return (
     <div className="picker-wrap">
@@ -69,7 +78,7 @@ export const CardPickerScreen: React.FC<CardPickerScreenProps> = ({
           </h1>
           <div style={{ marginTop: 3, fontSize: '0.78rem', color: 'var(--text-secondary)' }}>
             {isComplete
-              ? '아래 버튼으로 해석을 확인하세요'
+              ? '아래 선택한 카드를 확인하고 해석을 열어보세요'
               : `${nextSlot.index + 1}번째 · ${nextSlot.shortLabel}`}
           </div>
         </div>
@@ -91,7 +100,66 @@ export const CardPickerScreen: React.FC<CardPickerScreenProps> = ({
         </div>
       </section>
 
-      {/* Persistent Selected Cards Tray */}
+      {/* ABOVE: Full 78-Card Interactive Selection Deck */}
+      <section className="glass-panel deck-spread-panel">
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '0 6px', gap: 8 }}>
+          <span style={{ fontSize: '0.76rem', color: 'var(--text-secondary)' }}>
+            {isComplete ? '선택 완료' : `전체 ${dealtDeck.length}장 · 좌우로 밀어 선택`}
+          </span>
+
+          {!isComplete && (
+            <div style={{ display: 'flex', gap: 4 }}>
+              {[
+                { label: '앞', ratio: 0 },
+                { label: '중간', ratio: 0.5 },
+                { label: '끝', ratio: 1 },
+              ].map((pos) => (
+                <button
+                  key={pos.label}
+                  type="button"
+                  onClick={() => scrollDeckTo(pos.ratio)}
+                  style={{
+                    fontSize: '0.68rem',
+                    padding: '3px 8px',
+                    borderRadius: 999,
+                    background: 'rgba(255, 255, 255, 0.06)',
+                    border: '1px solid rgba(232, 196, 122, 0.24)',
+                    color: 'var(--gold-bright)',
+                  }}
+                >
+                  {pos.label}
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
+
+        <div className="deck-fan-scroll" ref={scrollRef}>
+          <div className="deck-fan-track">
+            {dealtDeck.map((dealt, i) => {
+              const isPicked = pickedDeckIndices.includes(dealt.deckIndex)
+              return (
+                <button
+                  key={dealt.deckIndex}
+                  type="button"
+                  disabled={isComplete || isPicked}
+                  className={`deck-card-btn ${isPicked ? 'picked' : ''}`}
+                  style={{
+                    marginLeft: i === 0 ? 0 : -46,
+                    zIndex: i + 1,
+                  }}
+                  onClick={() => onPickCard(dealt)}
+                  aria-label={`${i + 1}번째 카드 선택`}
+                >
+                  <TarotCardBack compact />
+                </button>
+              )
+            })}
+          </div>
+        </div>
+      </section>
+
+      {/* BELOW: Persistent Selected Cards Tray */}
       <section className="glass-panel selected-tray">
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', fontSize: '0.78rem' }}>
           <span style={{ fontWeight: 700, color: 'var(--gold-bright)' }}>선택한 카드</span>
@@ -175,42 +243,6 @@ export const CardPickerScreen: React.FC<CardPickerScreenProps> = ({
             </button>
           </div>
         )}
-      </section>
-
-      {/* Swipeable Deck */}
-      <section className="glass-panel deck-spread-panel">
-        <div style={{ textAlign: 'center', fontSize: '0.76rem', color: 'var(--text-muted)' }}>
-          {isComplete ? '선택이 완료되었습니다' : '← 좌우로 밀어 카드를 탭하세요 →'}
-        </div>
-
-        <div className="deck-fan-scroll">
-          <div className="deck-fan-track">
-            {dealtDeck.map((dealt, i) => {
-              const isPicked = pickedDeckIndices.includes(dealt.deckIndex)
-              const mid = (dealtDeck.length - 1) / 2
-              const offset = i - mid
-              const rotate = offset * 0.85
-              const liftY = Math.abs(offset) * Math.abs(offset) * 0.13
-
-              return (
-                <button
-                  key={dealt.deckIndex}
-                  type="button"
-                  disabled={isComplete || isPicked}
-                  className={`deck-card-btn ${isPicked ? 'picked' : ''}`}
-                  style={{
-                    transform: `translateY(${liftY}px) rotate(${rotate}deg)`,
-                    zIndex: i + 1,
-                  }}
-                  onClick={() => onPickCard(dealt)}
-                  aria-label={`${i + 1}번째 카드 선택`}
-                >
-                  <TarotCardBack compact />
-                </button>
-              )
-            })}
-          </div>
-        </div>
       </section>
 
       <div className="sticky-action-bar">
