@@ -1,9 +1,12 @@
 import React, { useEffect, useState } from 'react'
 import { ArrowLeft, ArrowRight, RefreshCw, Sparkles } from 'lucide-react'
 import type { TarotQuestion } from '../types/tarot'
+import type { LangCode } from '../i18n/lang'
+import { UI_DICT } from '../i18n/ui'
 import { TarotCardBack } from './TarotCardArtwork'
 
 interface ShuffleScreenProps {
+  lang: LangCode
   question: TarotQuestion
   userNote: string
   allowReversed: boolean
@@ -14,6 +17,7 @@ interface ShuffleScreenProps {
 }
 
 export const ShuffleScreen: React.FC<ShuffleScreenProps> = ({
+  lang,
   question,
   userNote,
   allowReversed,
@@ -22,6 +26,7 @@ export const ShuffleScreen: React.FC<ShuffleScreenProps> = ({
   onProceedToPick,
   onBack,
 }) => {
+  const ui = UI_DICT[lang]
   const [isShuffling, setIsShuffling] = useState(true)
   const [shuffleCount, setShuffleCount] = useState(1)
 
@@ -46,7 +51,7 @@ export const ShuffleScreen: React.FC<ShuffleScreenProps> = ({
       <div className="page-nav-bar">
         <button type="button" className="nav-back-btn" onClick={onBack}>
           <ArrowLeft size={15} />
-          <span>이전</span>
+          <span>{ui.btnBack}</span>
         </button>
 
         <button
@@ -55,17 +60,17 @@ export const ShuffleScreen: React.FC<ShuffleScreenProps> = ({
           onClick={onToggleReversed}
         >
           <span className="toggle-switch" />
-          <span>역방향</span>
+          <span>{ui.reversedShort}</span>
         </button>
       </div>
 
       <section className="glass-panel shuffle-stage">
         <span className="step-badge" style={{ marginBottom: 2 }}>
-          78장 셔플 · {shuffleCount}회
+          {ui.shuffleBadge(shuffleCount)}
         </span>
 
-        <h1 className="serif-title" style={{ fontSize: '1.22rem' }}>
-          질문을 떠올리며 카드를 섞어주세요
+        <h1 className="serif-title" style={{ fontSize: '1.18rem' }}>
+          {ui.shuffleTitle}
         </h1>
 
         <div style={{ fontSize: '0.84rem', color: 'var(--gold-bright)', fontWeight: 600 }}>
@@ -106,7 +111,7 @@ export const ShuffleScreen: React.FC<ShuffleScreenProps> = ({
         </div>
 
         <div style={{ fontSize: '0.82rem', color: 'var(--text-secondary)' }}>
-          {isShuffling ? '카드를 섞고 있습니다...' : `카드를 펼쳐 ${question.cardCount}장을 골라주세요`}
+          {isShuffling ? ui.shuffleBusy : ui.shuffleReady(question.cardCount)}
         </div>
       </section>
 
@@ -114,12 +119,12 @@ export const ShuffleScreen: React.FC<ShuffleScreenProps> = ({
         <button
           type="button"
           className="btn-secondary"
-          style={{ flex: '0 0 auto', padding: '12px 15px' }}
+          style={{ flex: '0 0 auto', padding: '12px 14px' }}
           onClick={triggerShuffle}
           disabled={isShuffling}
         >
-          <RefreshCw size={15} />
-          <span>더 섞기</span>
+          <RefreshCw size={15} style={{ flexShrink: 0 }} />
+          <span>{ui.btnShuffleMore}</span>
         </button>
 
         <button
@@ -129,9 +134,9 @@ export const ShuffleScreen: React.FC<ShuffleScreenProps> = ({
           onClick={onProceedToPick}
           disabled={isShuffling}
         >
-          <Sparkles size={16} />
-          <span>{question.cardCount}장 뽑으러 가기</span>
-          <ArrowRight size={15} />
+          <Sparkles size={16} style={{ flexShrink: 0 }} />
+          <span>{ui.btnGoPick(question.cardCount)}</span>
+          <ArrowRight size={15} style={{ flexShrink: 0 }} />
         </button>
       </div>
     </div>

@@ -1,6 +1,9 @@
 import React, { useRef, useState } from 'react'
 import { ArrowLeft, ArrowRight, RotateCcw, Sparkles } from 'lucide-react'
 import type { DrawnCard, TarotCard, TarotQuestion } from '../types/tarot'
+import type { LangCode } from '../i18n/lang'
+import { getCardDisplayName, getLocalizedCardContent } from '../i18n/cardsI18n'
+import { UI_DICT } from '../i18n/ui'
 import { TarotCardBack, TarotCardFace } from './TarotCardArtwork'
 
 export interface DealtDeckCard {
@@ -10,6 +13,7 @@ export interface DealtDeckCard {
 }
 
 interface CardPickerScreenProps {
+  lang: LangCode
   question: TarotQuestion
   dealtDeck: DealtDeckCard[]
   pickedCards: DrawnCard[]
@@ -21,6 +25,7 @@ interface CardPickerScreenProps {
 }
 
 export const CardPickerScreen: React.FC<CardPickerScreenProps> = ({
+  lang,
   question,
   dealtDeck,
   pickedCards,
@@ -30,6 +35,7 @@ export const CardPickerScreen: React.FC<CardPickerScreenProps> = ({
   onViewResult,
   onBackToShuffle,
 }) => {
+  const ui = UI_DICT[lang]
   const [previewCard, setPreviewCard] = useState<DrawnCard | null>(null)
   const scrollRef = useRef<HTMLDivElement | null>(null)
 
@@ -50,7 +56,7 @@ export const CardPickerScreen: React.FC<CardPickerScreenProps> = ({
       <div className="page-nav-bar" style={{ marginBottom: 2 }}>
         <button type="button" className="nav-back-btn" onClick={onBackToShuffle}>
           <ArrowLeft size={15} />
-          <span>다시 섞기</span>
+          <span>{ui.btnReshuffle}</span>
         </button>
 
         {pickedCards.length > 0 && (
@@ -63,7 +69,7 @@ export const CardPickerScreen: React.FC<CardPickerScreenProps> = ({
             }}
           >
             <RotateCcw size={14} />
-            <span>초기화</span>
+            <span>{ui.btnReset}</span>
           </button>
         )}
       </div>
@@ -71,15 +77,13 @@ export const CardPickerScreen: React.FC<CardPickerScreenProps> = ({
       {/* Concise Status Header */}
       <section className="glass-panel picker-banner">
         <div style={{ minWidth: 0 }}>
-          <h1 className="serif-title" style={{ fontSize: '1.08rem' }}>
-            {isComplete
-              ? `${requiredCount}장 선택 완료`
-              : `카드 ${remaining}장을 골라주세요`}
+          <h1 className="serif-title" style={{ fontSize: '1.06rem' }}>
+            {isComplete ? ui.pickerDoneTitle(requiredCount) : ui.pickerNeedTitle(remaining)}
           </h1>
           <div style={{ marginTop: 3, fontSize: '0.78rem', color: 'var(--text-secondary)' }}>
             {isComplete
-              ? '아래 선택한 카드를 확인하고 해석을 열어보세요'
-              : `${nextSlot.index + 1}번째 · ${nextSlot.shortLabel}`}
+              ? ui.pickerDoneSub
+              : ui.pickerNextSlot(nextSlot.index + 1, nextSlot.shortLabel)}
           </div>
         </div>
 
@@ -102,17 +106,17 @@ export const CardPickerScreen: React.FC<CardPickerScreenProps> = ({
 
       {/* ABOVE: Full 78-Card Interactive Selection Deck */}
       <section className="glass-panel deck-spread-panel">
-        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '0 6px', gap: 8 }}>
-          <span style={{ fontSize: '0.76rem', color: 'var(--text-secondary)' }}>
-            {isComplete ? '선택 완료' : `전체 ${dealtDeck.length}장 · 좌우로 밀어 선택`}
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '0 6px', gap: 6, flexWrap: 'wrap' }}>
+          <span style={{ fontSize: '0.75rem', color: 'var(--text-secondary)' }}>
+            {isComplete ? ui.deckCompleteText : ui.deckSwipeHint(dealtDeck.length)}
           </span>
 
           {!isComplete && (
             <div style={{ display: 'flex', gap: 4 }}>
               {[
-                { label: '앞', ratio: 0 },
-                { label: '중간', ratio: 0.5 },
-                { label: '끝', ratio: 1 },
+                { label: ui.deckJumpStart, ratio: 0 },
+                { label: ui.deckJumpMid, ratio: 0.5 },
+                { label: ui.deckJumpEnd, ratio: 1 },
               ].map((pos) => (
                 <button
                   key={pos.label}
@@ -125,6 +129,7 @@ export const CardPickerScreen: React.FC<CardPickerScreenProps> = ({
                     background: 'rgba(255, 255, 255, 0.06)',
                     border: '1px solid rgba(232, 196, 122, 0.24)',
                     color: 'var(--gold-bright)',
+                    whiteSpace: 'nowrap',
                   }}
                 >
                   {pos.label}
@@ -149,7 +154,7 @@ export const CardPickerScreen: React.FC<CardPickerScreenProps> = ({
                     zIndex: i + 1,
                   }}
                   onClick={() => onPickCard(dealt)}
-                  aria-label={`${i + 1}번째 카드 선택`}
+                  aria-label={`#${i + 1}`}
                 >
                   <TarotCardBack compact />
                 </button>
@@ -161,10 +166,10 @@ export const CardPickerScreen: React.FC<CardPickerScreenProps> = ({
 
       {/* BELOW: Persistent Selected Cards Tray */}
       <section className="glass-panel selected-tray">
-        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', fontSize: '0.78rem' }}>
-          <span style={{ fontWeight: 700, color: 'var(--gold-bright)' }}>선택한 카드</span>
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', fontSize: '0.78rem', gap: 8 }}>
+          <span style={{ fontWeight: 700, color: 'var(--gold-bright)' }}>{ui.selectedTrayTitle}</span>
           {pickedCards.length > 0 && (
-            <span style={{ fontSize: '0.72rem', color: 'var(--text-muted)' }}>탭하여 키워드 보기</span>
+            <span style={{ fontSize: '0.71rem', color: 'var(--text-muted)' }}>{ui.tapForKeywords}</span>
           )}
         </div>
 
@@ -183,24 +188,26 @@ export const CardPickerScreen: React.FC<CardPickerScreenProps> = ({
                     className="revealed-card-wrap"
                     onClick={() => setPreviewCard(picked)}
                   >
-                    <TarotCardFace card={picked.card} isReversed={picked.isReversed} />
+                    <TarotCardFace card={picked.card} isReversed={picked.isReversed} lang={lang} />
                   </div>
                 ) : (
                   <div className={`empty-slot-frame ${isNext ? 'next-target' : ''}`}>
                     <span style={{ fontFamily: 'var(--font-display)', fontSize: '1.05rem', opacity: 0.8 }}>
                       {idx + 1}
                     </span>
-                    <span style={{ fontSize: '0.7rem' }}>
-                      {isNext ? '선택' : slot.shortLabel}
+                    <span style={{ fontSize: '0.68rem', lineHeight: 1.25 }}>
+                      {isNext ? ui.slotPickWord : slot.shortLabel}
                     </span>
                   </div>
                 )}
 
                 {picked && (
-                  <div style={{ textAlign: 'center', fontSize: '0.76rem', lineHeight: 1.3 }}>
-                    <div style={{ fontWeight: 700 }}>{picked.card.nameKo}</div>
-                    <div style={{ fontSize: '0.68rem', color: picked.isReversed ? 'var(--rose)' : 'var(--mint)' }}>
-                      {picked.isReversed ? '역방향' : '정방향'}
+                  <div style={{ textAlign: 'center', fontSize: '0.74rem', lineHeight: 1.3, width: '100%' }}>
+                    <div style={{ fontWeight: 700, wordBreak: 'break-word' }}>
+                      {getCardDisplayName(picked.card, lang)}
+                    </div>
+                    <div style={{ fontSize: '0.67rem', color: picked.isReversed ? 'var(--rose)' : 'var(--mint)' }}>
+                      {picked.isReversed ? ui.reversed : ui.upright}
                     </div>
                   </div>
                 )}
@@ -225,21 +232,21 @@ export const CardPickerScreen: React.FC<CardPickerScreenProps> = ({
           >
             <div style={{ minWidth: 0 }}>
               <div style={{ fontSize: '0.8rem', fontWeight: 700, color: 'var(--gold-bright)' }}>
-                {previewCard.card.nameKo} ({previewCard.isReversed ? '역' : '정'})
+                {getCardDisplayName(previewCard.card, lang)} ({previewCard.isReversed ? ui.reversedShortTag : ui.uprightShort})
               </div>
               <div style={{ fontSize: '0.75rem', color: 'var(--text-secondary)', marginTop: 2 }}>
-                {(previewCard.isReversed ? previewCard.card.reversed : previewCard.card.upright).keywords
-                  .map((k) => `#${k}`)
+                {getLocalizedCardContent(previewCard.card, previewCard.isReversed, question.categoryId, lang)
+                  .keywords.map((k) => `#${k}`)
                   .join(' ')}
               </div>
             </div>
             <button
               type="button"
               className="nav-back-btn"
-              style={{ height: 30, padding: '0 10px', fontSize: '0.74rem' }}
+              style={{ height: 30, padding: '0 10px', fontSize: '0.74rem', flexShrink: 0 }}
               onClick={() => setPreviewCard(null)}
             >
-              닫기
+              {ui.btnClose}
             </button>
           </div>
         )}
@@ -253,9 +260,9 @@ export const CardPickerScreen: React.FC<CardPickerScreenProps> = ({
           disabled={!isComplete}
           onClick={onViewResult}
         >
-          <Sparkles size={17} />
-          <span>{isComplete ? '해석 보기' : `${remaining}장 더 선택해주세요`}</span>
-          {isComplete && <ArrowRight size={16} />}
+          <Sparkles size={17} style={{ flexShrink: 0 }} />
+          <span>{isComplete ? ui.btnViewReading : ui.btnNeedMoreCards(remaining)}</span>
+          {isComplete && <ArrowRight size={16} style={{ flexShrink: 0 }} />}
         </button>
       </div>
     </div>

@@ -15,12 +15,15 @@ import {
   Sparkles,
   X,
 } from 'lucide-react'
-import { ELEMENT_META } from '../data/deck'
+import type { LangCode } from '../i18n/lang'
+import { getCardDisplayName, getLocalizedElementMeta } from '../i18n/cardsI18n'
+import { UI_DICT } from '../i18n/ui'
 import type { FullReadingResult } from '../utils/readingEngine'
 import { buildShareText, downloadReadingShareImage } from '../utils/shareCard'
 import { TarotCardFace } from './TarotCardArtwork'
 
 interface ResultScreenProps {
+  lang: LangCode
   reading: FullReadingResult
   userNote: string
   onGoHome: () => void
@@ -28,17 +31,19 @@ interface ResultScreenProps {
 }
 
 export const ResultScreen: React.FC<ResultScreenProps> = ({
+  lang,
   reading,
   userNote,
   onGoHome,
   onDrawAnother,
 }) => {
+  const ui = UI_DICT[lang]
   const [selectedTab, setSelectedTab] = useState<number | 'all'>(0)
   const [shareModalOpen, setShareModalOpen] = useState(false)
   const [copied, setCopied] = useState(false)
 
-  const elementInfo = ELEMENT_META[reading.dominantElement]
-  const shareText = buildShareText(reading, userNote)
+  const elementInfo = getLocalizedElementMeta(reading.dominantElement, lang)
+  const shareText = buildShareText(reading, userNote, lang)
 
   const handleCopyText = async () => {
     try {
@@ -61,7 +66,7 @@ export const ResultScreen: React.FC<ResultScreenProps> = ({
     if (navigator.share) {
       try {
         await navigator.share({
-          title: `별빛 타로 · ${reading.question.title}`,
+          title: `${ui.appName} · ${reading.question.title}`,
           text: shareText,
         })
         return
@@ -93,7 +98,7 @@ export const ResultScreen: React.FC<ResultScreenProps> = ({
     <div className="result-wrap">
       {/* Top Card Showcase */}
       <section className="glass-panel result-hero">
-        <h1 className="serif-title" style={{ fontSize: '1.22rem' }}>
+        <h1 className="serif-title" style={{ fontSize: '1.18rem' }}>
           {reading.question.title}
         </h1>
 
@@ -101,7 +106,7 @@ export const ResultScreen: React.FC<ResultScreenProps> = ({
           <div className="user-note-quote">
             <div style={{ display: 'flex', alignItems: 'center', gap: 5, fontSize: '0.73rem', color: 'var(--gold)', fontWeight: 600, marginBottom: 3 }}>
               <Quote size={12} />
-              <span>나의 이야기</span>
+              <span>{ui.myStoryLabel}</span>
             </div>
             <div>“{userNote.trim()}”</div>
           </div>
@@ -117,12 +122,14 @@ export const ResultScreen: React.FC<ResultScreenProps> = ({
                 className={`result-card-frame ${selectedTab === idx ? 'active' : ''}`}
                 onClick={() => handleCardClick(idx)}
               >
-                <TarotCardFace card={drawn.card} isReversed={drawn.isReversed} />
+                <TarotCardFace card={drawn.card} isReversed={drawn.isReversed} lang={lang} />
               </div>
-              <div style={{ textAlign: 'center', fontSize: '0.77rem', lineHeight: 1.3 }}>
-                <div style={{ fontWeight: 700 }}>{drawn.card.nameKo}</div>
-                <div style={{ fontSize: '0.68rem', color: drawn.isReversed ? 'var(--rose)' : 'var(--mint)' }}>
-                  {drawn.isReversed ? '역방향' : '정방향'}
+              <div style={{ textAlign: 'center', fontSize: '0.74rem', lineHeight: 1.3, width: '100%' }}>
+                <div style={{ fontWeight: 700, wordBreak: 'break-word' }}>
+                  {getCardDisplayName(drawn.card, lang)}
+                </div>
+                <div style={{ fontSize: '0.67rem', color: drawn.isReversed ? 'var(--rose)' : 'var(--mint)' }}>
+                  {drawn.isReversed ? ui.reversed : ui.upright}
                 </div>
               </div>
             </div>
@@ -142,7 +149,7 @@ export const ResultScreen: React.FC<ResultScreenProps> = ({
               {reading.yesNoSummary.score}%
             </span>
           </div>
-          <h2 className="serif-title" style={{ fontSize: '1.06rem', marginTop: 10 }}>
+          <h2 className="serif-title" style={{ fontSize: '1.04rem', marginTop: 10 }}>
             {reading.yesNoSummary.title}
           </h2>
           <p style={{ margin: '6px 0 0', fontSize: '0.86rem', color: 'var(--text-secondary)' }}>
@@ -159,17 +166,17 @@ export const ResultScreen: React.FC<ResultScreenProps> = ({
         <section className="oracle-box">
           <div style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: '0.76rem', color: 'var(--gold)', fontWeight: 700, marginBottom: 6 }}>
             <Layers size={13} />
-            <span>선택지 비교</span>
+            <span>{ui.optionCompareLabel}</span>
           </div>
-          <h2 className="serif-title" style={{ fontSize: '1.05rem', marginBottom: 10 }}>
+          <h2 className="serif-title" style={{ fontSize: '1.03rem', marginBottom: 10 }}>
             {reading.optionComparison.title}
           </h2>
 
           <div style={{ display: 'flex', flexDirection: 'column', gap: 8, marginBottom: 12 }}>
             <div style={{ padding: 11, borderRadius: 11, background: 'rgba(10, 12, 24, 0.55)', border: reading.optionComparison.winner === 'A' ? '1px solid var(--gold)' : '1px solid var(--border-subtle)' }}>
-              <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.82rem', fontWeight: 600 }}>
-                <span>{reading.optionComparison.optionALabel}</span>
-                <span style={{ color: 'var(--gold-bright)' }}>{reading.optionComparison.optionAScore}점</span>
+              <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8, fontSize: '0.82rem', fontWeight: 600 }}>
+                <span style={{ minWidth: 0 }}>{reading.optionComparison.optionALabel}</span>
+                <span style={{ color: 'var(--gold-bright)', flexShrink: 0 }}>{ui.scoreUnit(reading.optionComparison.optionAScore)}</span>
               </div>
               <div className="meter-track">
                 <div className="meter-fill" style={{ width: `${reading.optionComparison.optionAScore}%` }} />
@@ -177,9 +184,9 @@ export const ResultScreen: React.FC<ResultScreenProps> = ({
             </div>
 
             <div style={{ padding: 11, borderRadius: 11, background: 'rgba(10, 12, 24, 0.55)', border: reading.optionComparison.winner === 'B' ? '1px solid var(--gold)' : '1px solid var(--border-subtle)' }}>
-              <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.82rem', fontWeight: 600 }}>
-                <span>{reading.optionComparison.optionBLabel}</span>
-                <span style={{ color: 'var(--gold-bright)' }}>{reading.optionComparison.optionBScore}점</span>
+              <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8, fontSize: '0.82rem', fontWeight: 600 }}>
+                <span style={{ minWidth: 0 }}>{reading.optionComparison.optionBLabel}</span>
+                <span style={{ color: 'var(--gold-bright)', flexShrink: 0 }}>{ui.scoreUnit(reading.optionComparison.optionBScore)}</span>
               </div>
               <div className="meter-track">
                 <div className="meter-fill" style={{ width: `${reading.optionComparison.optionBScore}%` }} />
@@ -196,41 +203,41 @@ export const ResultScreen: React.FC<ResultScreenProps> = ({
       {/* Overall Summary */}
       <section className="glass-panel" style={{ padding: '18px 16px' }}>
         <div style={{ fontSize: '0.76rem', color: 'var(--gold)', fontWeight: 700, marginBottom: 6 }}>
-          ✦ 총평
+          {ui.overallLabel}
         </div>
-        <h2 className="serif-title" style={{ fontSize: '1.12rem', marginBottom: 8 }}>
+        <h2 className="serif-title" style={{ fontSize: '1.1rem', marginBottom: 8 }}>
           {reading.overallTitle}
         </h2>
-        <p style={{ margin: '0 0 14px', fontSize: '0.9rem', color: 'var(--text-secondary)', lineHeight: 1.72 }}>
+        <p style={{ margin: '0 0 14px', fontSize: '0.9rem', color: 'var(--text-secondary)', lineHeight: 1.7 }}>
           {reading.overallSummary}
         </p>
 
         <div
           style={{
             display: 'grid',
-            gridTemplateColumns: 'repeat(3, 1fr)',
+            gridTemplateColumns: 'repeat(3, minmax(0, 1fr))',
             gap: 8,
             paddingTop: 12,
             borderTop: '1px solid var(--border-subtle)',
           }}
         >
-          <div style={{ padding: '8px', borderRadius: 10, background: 'rgba(255,255,255,0.04)', textAlign: 'center' }}>
-            <div style={{ fontSize: '0.68rem', color: 'var(--text-muted)' }}>조화 지수</div>
-            <div style={{ fontSize: '0.95rem', fontWeight: 700, color: 'var(--gold-bright)', marginTop: 2 }}>
-              {reading.overallScore}점
+          <div style={{ padding: '8px 6px', borderRadius: 10, background: 'rgba(255,255,255,0.04)', textAlign: 'center', minWidth: 0 }}>
+            <div style={{ fontSize: '0.67rem', color: 'var(--text-muted)' }}>{ui.harmonyIndex}</div>
+            <div style={{ fontSize: '0.92rem', fontWeight: 700, color: 'var(--gold-bright)', marginTop: 2 }}>
+              {ui.scoreUnit(reading.overallScore)}
             </div>
           </div>
 
-          <div style={{ padding: '8px', borderRadius: 10, background: 'rgba(255,255,255,0.04)', textAlign: 'center' }}>
-            <div style={{ fontSize: '0.68rem', color: 'var(--text-muted)' }}>중심 원소</div>
-            <div style={{ fontSize: '0.86rem', fontWeight: 700, color: elementInfo.color, marginTop: 2 }}>
-              {elementInfo.symbol} {elementInfo.labelKo.split(' ')[0]}
+          <div style={{ padding: '8px 6px', borderRadius: 10, background: 'rgba(255,255,255,0.04)', textAlign: 'center', minWidth: 0 }}>
+            <div style={{ fontSize: '0.67rem', color: 'var(--text-muted)' }}>{ui.mainElement}</div>
+            <div style={{ fontSize: '0.84rem', fontWeight: 700, color: elementInfo.color, marginTop: 2, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+              {elementInfo.symbol} {elementInfo.shortLabel}
             </div>
           </div>
 
-          <div style={{ padding: '8px 6px', borderRadius: 10, background: 'rgba(255,255,255,0.04)', textAlign: 'center' }}>
-            <div style={{ fontSize: '0.68rem', color: 'var(--text-muted)' }}>행운 컬러</div>
-            <div style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 4, fontSize: '0.73rem', fontWeight: 600, marginTop: 3, maxWidth: '100%' }}>
+          <div style={{ padding: '8px 6px', borderRadius: 10, background: 'rgba(255,255,255,0.04)', textAlign: 'center', minWidth: 0 }}>
+            <div style={{ fontSize: '0.67rem', color: 'var(--text-muted)' }}>{ui.luckyColor}</div>
+            <div style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 4, fontSize: '0.72rem', fontWeight: 600, marginTop: 3, maxWidth: '100%' }}>
               <span
                 style={{
                   width: 9,
@@ -241,7 +248,7 @@ export const ResultScreen: React.FC<ResultScreenProps> = ({
                   flexShrink: 0,
                 }}
               />
-              <span style={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', maxWidth: 88 }}>
+              <span style={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', maxWidth: 82 }}>
                 {reading.luckyColor.name}
               </span>
             </div>
@@ -258,7 +265,7 @@ export const ResultScreen: React.FC<ResultScreenProps> = ({
               gridTemplateColumns: `repeat(${reading.positionReadings.length}, minmax(0, 1fr)) 54px`,
             }}
             role="tablist"
-            aria-label="카드별 해석 선택"
+            aria-label={ui.tabAll}
           >
             {reading.positionReadings.map((pos, idx) => (
               <button
@@ -279,7 +286,7 @@ export const ResultScreen: React.FC<ResultScreenProps> = ({
               className={`card-tab-btn ${selectedTab === 'all' ? 'active' : ''}`}
               onClick={() => setSelectedTab('all')}
             >
-              전체
+              {ui.tabAll}
             </button>
           </div>
         )}
@@ -289,20 +296,20 @@ export const ResultScreen: React.FC<ResultScreenProps> = ({
           return (
             <article key={`${cardObj.id}-${pos.slotIndex}`} className="glass-panel reading-detail-card">
               <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: 8 }}>
-                <div>
+                <div style={{ minWidth: 0 }}>
                   <span className="slot-position-tag">
-                    {pos.slotIndex + 1}번째 · {pos.slotLabel}
+                    {ui.slotOrdinal(pos.slotIndex + 1)} · {pos.slotLabel}
                   </span>
-                  <h3 className="serif-title" style={{ fontSize: '1.12rem', marginTop: 7 }}>
-                    {pos.cardNameKo}
+                  <h3 className="serif-title" style={{ fontSize: '1.1rem', marginTop: 7 }}>
+                    {pos.cardName}
                   </h3>
                 </div>
 
                 <span
                   className={`verdict-badge ${pos.isReversed ? 'no' : 'yes'}`}
-                  style={{ fontSize: '0.72rem', padding: '3px 10px' }}
+                  style={{ fontSize: '0.71rem', padding: '3px 10px', flexShrink: 0 }}
                 >
-                  {pos.isReversed ? '역방향' : '정방향'}
+                  {pos.isReversed ? ui.reversed : ui.upright}
                 </span>
               </div>
 
@@ -314,16 +321,16 @@ export const ResultScreen: React.FC<ResultScreenProps> = ({
                 ))}
               </div>
 
-              <p style={{ margin: 0, fontSize: '0.92rem', color: 'var(--text-primary)', lineHeight: 1.74 }}>
+              <p style={{ margin: 0, fontSize: '0.91rem', color: 'var(--text-primary)', lineHeight: 1.7 }}>
                 {pos.categoryInsight}
               </p>
 
-              <p style={{ margin: 0, fontSize: '0.84rem', color: 'var(--text-secondary)', lineHeight: 1.66 }}>
+              <p style={{ margin: 0, fontSize: '0.84rem', color: 'var(--text-secondary)', lineHeight: 1.64 }}>
                 {pos.essence}
               </p>
 
               <div className="advice-callout">
-                <strong style={{ color: '#b4f0cd' }}>조언 · </strong>
+                <strong style={{ color: '#b4f0cd' }}>{ui.advicePrefix}</strong>
                 {pos.advice}
               </div>
             </article>
@@ -334,19 +341,19 @@ export const ResultScreen: React.FC<ResultScreenProps> = ({
       {/* Authentic Tarot Timing Forecast, 4-Element Balance & Astrology */}
       <section className="glass-panel" style={{ padding: '18px 16px', display: 'flex', flexDirection: 'column', gap: 14 }}>
         <div>
-          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, marginBottom: 6 }}>
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, marginBottom: 6, flexWrap: 'wrap' }}>
             <div style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: '0.82rem', fontWeight: 700, color: 'var(--gold-bright)' }}>
               <Clock size={14} />
-              <span>예상 흐름 시기</span>
+              <span>{ui.timingTitle}</span>
             </div>
             <span className="slot-chip" style={{ color: 'var(--gold-bright)', border: '1px solid rgba(232,196,122,0.34)' }}>
               {reading.timingForecast.paceLabel}
             </span>
           </div>
-          <div className="serif-title" style={{ fontSize: '1rem', marginBottom: 4 }}>
+          <div className="serif-title" style={{ fontSize: '0.98rem', marginBottom: 4 }}>
             {reading.timingForecast.windowLabel}
           </div>
-          <p style={{ margin: 0, fontSize: '0.85rem', color: 'var(--text-secondary)', lineHeight: 1.65 }}>
+          <p style={{ margin: 0, fontSize: '0.85rem', color: 'var(--text-secondary)', lineHeight: 1.64 }}>
             {reading.timingForecast.detail}
           </p>
         </div>
@@ -354,24 +361,25 @@ export const ResultScreen: React.FC<ResultScreenProps> = ({
         {/* 4-Element Energy Balance */}
         <div style={{ paddingTop: 12, borderTop: '1px solid var(--border-subtle)' }}>
           <div style={{ fontSize: '0.78rem', color: 'var(--gold)', fontWeight: 700, marginBottom: 8 }}>
-            ✦ 4원소 에너지 분포 & 균형 보완
+            {ui.elementBalanceTitle}
           </div>
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 6, marginBottom: 10 }}>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, minmax(0, 1fr))', gap: 6, marginBottom: 10 }}>
             {reading.elementBalance.map((el) => (
               <div
                 key={el.element}
                 style={{
-                  padding: '7px 4px',
+                  padding: '7px 3px',
                   borderRadius: 10,
                   background: 'rgba(255,255,255,0.04)',
                   border: el.count > 0 ? `1px solid ${el.color}55` : '1px solid rgba(255,255,255,0.06)',
                   textAlign: 'center',
+                  minWidth: 0,
                 }}
               >
-                <div style={{ fontSize: '0.72rem', color: el.color, fontWeight: 700 }}>
+                <div style={{ fontSize: '0.68rem', color: el.color, fontWeight: 700, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
                   {el.symbol} {el.label}
                 </div>
-                <div style={{ fontSize: '0.82rem', fontWeight: 700, marginTop: 2 }}>
+                <div style={{ fontSize: '0.81rem', fontWeight: 700, marginTop: 2 }}>
                   {el.pct}%
                 </div>
               </div>
@@ -385,7 +393,7 @@ export const ResultScreen: React.FC<ResultScreenProps> = ({
         {/* Astrology & Planetary Resonance */}
         <div style={{ paddingTop: 12, borderTop: '1px solid var(--border-subtle)' }}>
           <div style={{ fontSize: '0.78rem', color: '#C9A8F8', fontWeight: 700, marginBottom: 4 }}>
-            ✦ 점성학 행성 공명 · {reading.astrologyInsight.title}
+            {ui.astrologyPrefix}{reading.astrologyInsight.title}
           </div>
           <p style={{ margin: 0, fontSize: '0.83rem', color: 'var(--text-secondary)', lineHeight: 1.62 }}>
             {reading.astrologyInsight.body}
@@ -403,26 +411,26 @@ export const ResultScreen: React.FC<ResultScreenProps> = ({
           }}
         >
           <div style={{ padding: '8px 10px', borderRadius: 10, background: 'rgba(255,255,255,0.04)', textAlign: 'center' }}>
-            <div style={{ fontSize: '0.68rem', color: 'var(--text-muted)' }}>행운의 숫자</div>
+            <div style={{ fontSize: '0.68rem', color: 'var(--text-muted)' }}>{ui.luckyNumberLabel}</div>
             <div style={{ fontSize: '0.92rem', fontWeight: 700, color: 'var(--gold-bright)', marginTop: 2 }}>
               {reading.luckyNumber}
             </div>
           </div>
-          <div style={{ padding: '8px 10px', borderRadius: 10, background: 'rgba(255,255,255,0.04)', textAlign: 'center' }}>
-            <div style={{ fontSize: '0.68rem', color: 'var(--text-muted)' }}>행운의 방위</div>
-            <div style={{ fontSize: '0.82rem', fontWeight: 600, color: 'var(--text-primary)', marginTop: 3 }}>
+          <div style={{ padding: '8px 8px', borderRadius: 10, background: 'rgba(255,255,255,0.04)', textAlign: 'center', minWidth: 0 }}>
+            <div style={{ fontSize: '0.68rem', color: 'var(--text-muted)' }}>{ui.luckyDirectionLabel}</div>
+            <div style={{ fontSize: '0.78rem', fontWeight: 600, color: 'var(--text-primary)', marginTop: 3, lineHeight: 1.3 }}>
               {reading.luckyDirection}
             </div>
           </div>
         </div>
       </section>
 
-      {/* Shadow Card (Bottom of the 78-card Deck — Authentic Tarot Master Reading!) */}
+      {/* Shadow Card */}
       {reading.shadowCardInsight && (
         <section className="glass-panel" style={{ padding: '18px 16px' }}>
           <div style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: '0.78rem', fontWeight: 700, color: '#D3B2FA', marginBottom: 10 }}>
-            <Eye size={14} />
-            <span>덱 바닥의 숨은 카드 (무의식 배경)</span>
+            <Eye size={14} style={{ flexShrink: 0 }} />
+            <span>{ui.shadowCardTitle}</span>
           </div>
 
           <div style={{ display: 'flex', gap: 14, alignItems: 'flex-start' }}>
@@ -430,13 +438,14 @@ export const ResultScreen: React.FC<ResultScreenProps> = ({
               <TarotCardFace
                 card={reading.shadowCardInsight.card}
                 isReversed={reading.shadowCardInsight.isReversed}
+                lang={lang}
               />
             </div>
             <div style={{ flex: 1, minWidth: 0 }}>
-              <div className="serif-title" style={{ fontSize: '0.96rem', color: 'var(--gold-bright)', marginBottom: 5 }}>
+              <div className="serif-title" style={{ fontSize: '0.94rem', color: 'var(--gold-bright)', marginBottom: 5 }}>
                 {reading.shadowCardInsight.headline}
               </div>
-              <p style={{ margin: 0, fontSize: '0.83rem', color: 'var(--text-secondary)', lineHeight: 1.65 }}>
+              <p style={{ margin: 0, fontSize: '0.83rem', color: 'var(--text-secondary)', lineHeight: 1.64 }}>
                 {reading.shadowCardInsight.message}
               </p>
             </div>
@@ -444,11 +453,11 @@ export const ResultScreen: React.FC<ResultScreenProps> = ({
         </section>
       )}
 
-      {/* Multi-Card Synergy Insights (All Real Tarot Patterns!) */}
+      {/* Multi-Card Synergy Insights */}
       {reading.synergies.length > 0 && (
         <section style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
           <div style={{ fontSize: '0.9rem', fontWeight: 700, fontFamily: 'var(--font-serif)', paddingLeft: 2 }}>
-            카드 조합 & 정통 시너지 분석
+            {ui.synergySectionTitle}
           </div>
           <div className="synergy-stack">
             {reading.synergies.map((syn, idx) => (
@@ -456,10 +465,10 @@ export const ResultScreen: React.FC<ResultScreenProps> = ({
                 <span style={{ fontSize: '0.72rem', fontWeight: 700, color: 'var(--gold)' }}>
                   ✦ {syn.tag}
                 </span>
-                <div style={{ fontFamily: 'var(--font-serif)', fontWeight: 700, fontSize: '0.96rem' }}>
+                <div style={{ fontFamily: 'var(--font-serif)', fontWeight: 700, fontSize: '0.95rem' }}>
                   {syn.title}
                 </div>
-                <p style={{ margin: '2px 0 0', fontSize: '0.85rem', color: 'var(--text-secondary)', lineHeight: 1.64 }}>
+                <p style={{ margin: '2px 0 0', fontSize: '0.84rem', color: 'var(--text-secondary)', lineHeight: 1.62 }}>
                   {syn.body}
                 </p>
               </div>
@@ -473,7 +482,7 @@ export const ResultScreen: React.FC<ResultScreenProps> = ({
         <div className="advice-callout">
           <strong style={{ color: '#b4f0cd' }}>
             <Sparkles size={13} style={{ verticalAlign: '-2px', marginRight: 4 }} />
-            추천 행동 ·{' '}
+            {ui.doPrefix}
           </strong>
           {reading.doGuide}
         </div>
@@ -491,7 +500,7 @@ export const ResultScreen: React.FC<ResultScreenProps> = ({
         >
           <strong style={{ color: '#fac4d1' }}>
             <ShieldAlert size={13} style={{ verticalAlign: '-2px', marginRight: 4 }} />
-            주의할 태도 ·{' '}
+            {ui.dontPrefix}
           </strong>
           {reading.dontGuide}
         </div>
@@ -500,24 +509,24 @@ export const ResultScreen: React.FC<ResultScreenProps> = ({
       {/* Affirmation */}
       <section className="affirmation-banner">
         <div style={{ fontSize: '0.72rem', color: 'var(--gold)', fontWeight: 700, marginBottom: 6 }}>
-          ✦ 오늘의 확언 ✦
+          {ui.affirmationTitle}
         </div>
-        <p className="serif-title" style={{ fontSize: '1.04rem', color: 'var(--gold-bright)' }}>
+        <p className="serif-title" style={{ fontSize: '1.02rem', color: 'var(--gold-bright)' }}>
           “{reading.affirmation}”
         </p>
       </section>
 
       {/* Final 3-Button Action Bar */}
-      <section className="result-action-dock" aria-label="리딩 완료 메뉴">
+      <section className="result-action-dock" aria-label={ui.btnAnotherWorry}>
         <button type="button" className="btn-primary" style={{ width: '100%' }} onClick={onDrawAnother}>
-          <RefreshCw size={17} />
-          <span>다른 고민 뽑기</span>
+          <RefreshCw size={17} style={{ flexShrink: 0 }} />
+          <span>{ui.btnAnotherWorry}</span>
         </button>
 
         <div className="result-action-secondary-row">
           <button type="button" className="btn-secondary" onClick={onGoHome}>
-            <Home size={16} />
-            <span>메뉴로 가기</span>
+            <Home size={16} style={{ flexShrink: 0 }} />
+            <span>{ui.btnGoMenu}</span>
           </button>
 
           <button
@@ -526,8 +535,8 @@ export const ResultScreen: React.FC<ResultScreenProps> = ({
             style={{ borderColor: 'var(--border-gold)', color: 'var(--gold-bright)' }}
             onClick={() => setShareModalOpen(true)}
           >
-            <Share2 size={16} />
-            <span>결과 공유하기</span>
+            <Share2 size={16} style={{ flexShrink: 0 }} />
+            <span>{ui.btnShareResult}</span>
           </button>
         </div>
       </section>
@@ -539,20 +548,20 @@ export const ResultScreen: React.FC<ResultScreenProps> = ({
             className="modal-card"
             role="dialog"
             aria-modal="true"
-            aria-label="타로 결과 공유"
+            aria-label={ui.shareModalTitle}
             onClick={(e) => e.stopPropagation()}
           >
             <div className="sheet-handle" />
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 12 }}>
               <h3 className="serif-title" style={{ fontSize: '1.1rem' }}>
-                결과 공유하기
+                {ui.shareModalTitle}
               </h3>
               <button
                 type="button"
                 className="icon-circle-btn"
                 style={{ width: 32, height: 32 }}
                 onClick={() => setShareModalOpen(false)}
-                aria-label="닫기"
+                aria-label={ui.btnClose}
               >
                 <X size={16} />
               </button>
@@ -580,23 +589,23 @@ export const ResultScreen: React.FC<ResultScreenProps> = ({
             <div style={{ display: 'flex', flexDirection: 'column', gap: 9 }}>
               <button type="button" className="btn-primary" style={{ width: '100%' }} onClick={handleCopyText}>
                 {copied ? <Check size={16} /> : <Copy size={16} />}
-                <span>{copied ? '복사되었습니다!' : '텍스트 복사하기'}</span>
+                <span>{copied ? ui.btnCopied : ui.btnCopyText}</span>
               </button>
 
               <button
                 type="button"
                 className="btn-secondary"
                 style={{ width: '100%' }}
-                onClick={() => downloadReadingShareImage(reading, userNote)}
+                onClick={() => downloadReadingShareImage(reading, userNote, lang)}
               >
                 <Download size={16} />
-                <span>결과 이미지 저장 (PNG)</span>
+                <span>{ui.btnSavePng}</span>
               </button>
 
               {typeof navigator !== 'undefined' && typeof navigator.share === 'function' && (
                 <button type="button" className="btn-secondary" style={{ width: '100%' }} onClick={handleNativeShare}>
                   <Share2 size={16} />
-                  <span>바로 공유하기</span>
+                  <span>{ui.btnNativeShare}</span>
                 </button>
               )}
             </div>

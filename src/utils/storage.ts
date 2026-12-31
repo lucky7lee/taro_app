@@ -1,4 +1,5 @@
 import type { SavedReading } from '../types/tarot'
+import { getLangMeta, type LangCode } from '../i18n/lang'
 
 const STORAGE_KEY = 'arcana_atelier_readings_v1'
 const MAX_HISTORY = 30
@@ -36,11 +37,23 @@ export function deleteReadingFromHistory(id: string): SavedReading[] {
   return updated
 }
 
-export function formatReadingDate(timestamp: number): string {
+export function formatReadingDate(timestamp: number, lang: LangCode = 'ko'): string {
   const d = new Date(timestamp)
-  const month = d.getMonth() + 1
-  const day = d.getDate()
-  const hours = String(d.getHours()).padStart(2, '0')
-  const minutes = String(d.getMinutes()).padStart(2, '0')
-  return `${month}월 ${day}일 ${hours}:${minutes}`
+  if (lang === 'ko') {
+    const month = d.getMonth() + 1
+    const day = d.getDate()
+    const hours = String(d.getHours()).padStart(2, '0')
+    const minutes = String(d.getMinutes()).padStart(2, '0')
+    return `${month}월 ${day}일 ${hours}:${minutes}`
+  }
+  try {
+    return new Intl.DateTimeFormat(getLangMeta(lang).locale, {
+      month: 'short',
+      day: 'numeric',
+      hour: '2-digit',
+      minute: '2-digit',
+    }).format(d)
+  } catch {
+    return d.toLocaleDateString()
+  }
 }

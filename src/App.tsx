@@ -1,8 +1,28 @@
-import React, { useCallback, useMemo, useState } from 'react'
-import { BookOpen, Clock, Compass, Home, Sparkles, Volume2, VolumeX } from 'lucide-react'
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import {
+  BookOpen,
+  Check,
+  ChevronDown,
+  Clock,
+  Compass,
+  Globe,
+  Home,
+  Sparkles,
+  Volume2,
+  VolumeX,
+} from 'lucide-react'
 import { CATEGORIES, getCategoryById, getQuestionById, getSubCategoryById } from './data/questions'
 import { getCardById, TAROT_DECK } from './data/deck'
 import type { AppStep, CategoryId, DrawnCard, SavedReading, TarotCard, TarotQuestion } from './types/tarot'
+import {
+  getLangMeta,
+  LANGUAGES,
+  loadInitialLanguage,
+  saveLanguagePreference,
+  type LangCode,
+} from './i18n/lang'
+import { UI_DICT } from './i18n/ui'
+import { getLocalizedCategories, localizeQuestion, localizeSlot } from './i18n/questionsI18n'
 import { generateFullReading } from './utils/readingEngine'
 import { soundEngine } from './utils/sound'
 import {
@@ -47,10 +67,14 @@ const PROGRESS_STEPS: AppStep[] = [
 ]
 
 export default function App() {
+  const [lang, setLang] = useState<LangCode>(() => loadInitialLanguage())
+  const [langMenuOpen, setLangMenuOpen] = useState(false)
+  const langWrapRef = useRef<HTMLDivElement | null>(null)
+
   const [step, setStep] = useState<AppStep>('home')
   const [selectedCategoryId, setSelectedCategoryId] = useState<CategoryId>('daily')
   const [selectedSubId, setSelectedSubId] = useState<string>(CATEGORIES[0].subCategories[0].id)
-  const [selectedQuestion, setSelectedQuestion] = useState<TarotQuestion | null>(null)
+  const [selectedQuestionId, setSelectedQuestionId] = useState<string | null>(null)
   const [userNote, setUserNote] = useState('')
   const [allowReversed, setAllowReversed] = useState(true)
   const [soundEnabled, setSoundEnabled] = useState(true)
@@ -62,6 +86,41 @@ export default function App() {
 
   const [savedReadings, setSavedReadings] = useState<SavedReading[]>(() => loadSavedReadings())
   const [historyOpen, setHistoryOpen] = useState(false)
+
+  const ui = UI_DICT[lang]
+  const currentLangMeta = getLangMeta(lang)
+
+  useEffect(() => {
+    document.documentElement.lang = currentLangMeta.htmlLang
+    document.title = ui.pageTitle
+  }, [currentLangMeta.htmlLang, ui.pageTitle])
+
+  useEffect(() => {
+    if (!langMenuOpen) return
+    const handleOutside = (e: MouseEvent | TouchEvent) => {
+      if (langWrapRef.current && !langWrapRef.current.contains(e.target as Node)) {
+        setLangMenuOpen(false)
+      }
+    }
+    const handleEsc = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setLangMenuOpen(false)
+    }
+    document.addEventListener('mousedown', handleOutside)
+    document.addEventListener('touchstart', handleOutside)
+    document.addEventListener('keydown', handleEsc)
+    return () => {
+      document.removeEventListener('mousedown', handleOutside)
+      document.removeEventListener('touchstart', handleOutside)
+      document.removeEventListener('keydown', handleEsc)
+    }
+  }, [langMenuOpen])
+
+  const handleSelectLanguage = (nextLang: LangCode) => {
+    soundEngine.playSoftTap()
+    setLang(nextLang)
+    saveLanguagePreference(nextLang)
+    setLangMenuOpen(false)
+  }
 
   const scrollToTop = () => {
     window.scrollTo({ top: 0, behavior: 'smooth' })
@@ -92,7 +151,7 @@ export default function App() {
     const dailyQuestion = getQuestionById('daily-one-card') ?? CATEGORIES[0].subCategories[0].questions[0]
     setSelectedCategoryId(dailyQuestion.categoryId)
     setSelectedSubId(dailyQuestion.subCategoryId)
-    setSelectedQuestion(dailyQuestion)
+    setSelectedQuestionId(dailyQuestion.id)
     setUserNote('')
     setPickedCards([])
     setPickedDeckIndices([])
@@ -119,7 +178,7 @@ export default function App() {
 
   const handleSelectQuestion = (q: TarotQuestion) => {
     soundEngine.playSoftTap()
-    setSelectedQuestion(q)
+    setSelectedQuestionId(q.id)
     setUserNote('')
     setPickedCards([])
     setPickedDeckIndices([])
@@ -153,6 +212,34 @@ export default function App() {
     scrollToTop()
   }
 
+  const localizedCategories = useMemo(() => getLocalizedCategories(lang), [lang])
+
+  const activeCategory = useMemo(
+    () => localizedCategories.find((c) => c.id === selectedCategoryId) ?? localizedCategories[0],
+    [localizedCategories, selectedCategoryId]
+  )
+
+  const activeSubCategory = useMemo(
+    () =>
+      activeCategory.subCategories.find((s) => s.id === selectedSubId) ??
+      activeCategory.subCategories[0],
+    [activeCategory, selectedSubId]
+  )
+
+  const selectedQuestion = useMemo(() => {
+    if (!selectedQuestionId) return null
+    const raw = getQuestionById(selectedQuestionId)
+    return raw ? localizeQuestion(raw, lang) : null
+  }, [selectedQuestionId, lang])
+
+  const localizedPickedCards = useMemo(() => {
+    if (!selectedQuestion) return pickedCards
+    return pickedCards.map((item) => ({
+      ...item,
+      slot: selectedQuestion.slots[item.slot.index] ?? localizeSlot(item.slot, lang),
+    }))
+  }, [pickedCards, selectedQuestion, lang])
+
   const handlePickCard = useCallback(
     (dealt: DealtDeckCard) => {
       if (!selectedQuestion) return
@@ -182,7 +269,6 @@ export default function App() {
     if (!selectedQuestion || pickedCards.length < selectedQuestion.cardCount) return
     soundEngine.playReveal()
 
-    // Authentic bottom-of-the-deck Shadow Card (unpicked bottom card of shuffled 78-card deck)
     const remainingBottom = [...dealtDeck]
       .reverse()
       .find((d) => !pickedDeckIndices.includes(d.deckIndex))
@@ -196,7 +282,7 @@ export default function App() {
       id: `reading-${Date.now()}`,
       timestamp: Date.now(),
       categoryId: selectedQuestion.categoryId,
-      categoryTitle: meta?.category.shortTitle ?? '타로',
+      categoryTitle: meta?.category.shortTitle ?? ui.appName,
       subCategoryTitle: meta?.subCategory.title ?? '',
       questionId: selectedQuestion.id,
       questionTitle: selectedQuestion.title,
@@ -217,12 +303,13 @@ export default function App() {
   }
 
   const handleOpenSavedReading = (entry: SavedReading) => {
-    const q = getQuestionById(entry.questionId)
-    if (!q) return
+    const rawQ = getQuestionById(entry.questionId)
+    if (!rawQ) return
+    const locQ = localizeQuestion(rawQ, lang)
     const reconstructed: DrawnCard[] = []
     for (const item of entry.drawnCards) {
       const card = getCardById(item.cardId)
-      const slot = q.slots[item.slotIndex]
+      const slot = locQ.slots[item.slotIndex]
       if (card && slot) {
         reconstructed.push({
           card,
@@ -236,9 +323,9 @@ export default function App() {
     const savedShadowCard = entry.shadowCard ? getCardById(entry.shadowCard.cardId) : undefined
 
     soundEngine.playSoftTap()
-    setSelectedCategoryId(q.categoryId)
-    setSelectedSubId(q.subCategoryId)
-    setSelectedQuestion(q)
+    setSelectedCategoryId(rawQ.categoryId)
+    setSelectedSubId(rawQ.subCategoryId)
+    setSelectedQuestionId(rawQ.id)
     setUserNote(entry.userNote)
     setPickedCards(reconstructed)
     setShadowCard(
@@ -270,24 +357,16 @@ export default function App() {
     scrollToTop()
   }
 
-  const activeCategory = useMemo(
-    () => getCategoryById(selectedCategoryId) ?? CATEGORIES[0],
-    [selectedCategoryId]
-  )
-
-  const activeSubCategory = useMemo(
-    () =>
-      activeCategory.subCategories.find((s) => s.id === selectedSubId) ??
-      activeCategory.subCategories[0],
-    [activeCategory, selectedSubId]
-  )
-
   const readingResult = useMemo(() => {
-    if (step !== 'result' || !selectedQuestion || pickedCards.length !== selectedQuestion.cardCount) {
+    if (
+      step !== 'result' ||
+      !selectedQuestion ||
+      localizedPickedCards.length !== selectedQuestion.cardCount
+    ) {
       return null
     }
-    return generateFullReading(selectedQuestion, pickedCards, shadowCard)
-  }, [step, selectedQuestion, pickedCards, shadowCard])
+    return generateFullReading(selectedQuestion, localizedPickedCards, shadowCard, lang)
+  }, [step, selectedQuestion, localizedPickedCards, shadowCard, lang])
 
   const progressIdx = PROGRESS_STEPS.indexOf(step)
   const progressPct = progressIdx >= 0 ? ((progressIdx + 1) / PROGRESS_STEPS.length) * 100 : 0
@@ -300,31 +379,71 @@ export default function App() {
 
       <div className="app-viewport">
         <div className="app-shell">
-          {/* Header: [별빛 타로] + [홈으로] grouped immediately next to brand, Speaker on far side */}
+          {/* Header: [Brand] [Home] on left; [Lang Switcher] immediately left of [Speaker] on right */}
           <header className="app-header">
             <div className="header-inner">
               <div className="header-brand-group">
                 <button type="button" className="brand-btn" onClick={handleGoHome}>
                   <span className="brand-mark">
-                    <Sparkles size={15} />
+                    <Sparkles size={14} />
                   </span>
-                  <span className="brand-name">별빛 타로</span>
+                  <span className="brand-name">{ui.appName}</span>
                 </button>
 
                 {step !== 'home' && (
                   <button type="button" className="nav-home-btn" onClick={handleGoHome}>
-                    <Home size={14} />
-                    <span>홈으로</span>
+                    <Home size={13} />
+                    <span>{ui.navHomeBtn}</span>
                   </button>
                 )}
               </div>
 
               <div className="header-actions">
+                <div className="lang-switcher-wrap" ref={langWrapRef}>
+                  <button
+                    type="button"
+                    className={`lang-switcher-btn ${langMenuOpen ? 'open' : ''}`}
+                    onClick={() => {
+                      soundEngine.playSoftTap()
+                      setLangMenuOpen((prev) => !prev)
+                    }}
+                    aria-haspopup="menu"
+                    aria-expanded={langMenuOpen}
+                    aria-label={ui.langSelectAria}
+                  >
+                    <Globe size={13} />
+                    <span>{currentLangMeta.buttonLabel}</span>
+                    <ChevronDown size={12} className="lang-chevron" />
+                  </button>
+
+                  {langMenuOpen && (
+                    <div className="lang-menu" role="menu" aria-label={ui.langSelectAria}>
+                      {LANGUAGES.map((item) => {
+                        const active = item.code === lang
+                        return (
+                          <button
+                            key={item.code}
+                            type="button"
+                            role="menuitemradio"
+                            aria-checked={active}
+                            className={`lang-option ${active ? 'active' : ''}`}
+                            onClick={() => handleSelectLanguage(item.code)}
+                          >
+                            <span className="lang-option-code">{item.buttonLabel}</span>
+                            <span className="lang-option-native">{item.nativeName}</span>
+                            {active && <Check size={13} color="#F2CE82" />}
+                          </button>
+                        )
+                      })}
+                    </div>
+                  )}
+                </div>
+
                 <button
                   type="button"
                   className="icon-circle-btn"
                   onClick={toggleSound}
-                  aria-label={soundEnabled ? '효과음 끄기' : '효과음 켜기'}
+                  aria-label={soundEnabled ? ui.soundOnAria : ui.soundOffAria}
                 >
                   {soundEnabled ? <Volume2 size={16} /> : <VolumeX size={16} />}
                 </button>
@@ -344,6 +463,7 @@ export default function App() {
           <main className={`main-container ${hasStickyCta ? 'with-sticky-cta' : ''}`}>
             {step === 'home' && (
               <HomeScreen
+                lang={lang}
                 allowReversed={allowReversed}
                 onToggleReversed={handleToggleReversed}
                 onStartSelect={handleStartCategorySelect}
@@ -353,6 +473,7 @@ export default function App() {
 
             {step === 'select-category' && (
               <CategorySelectScreen
+                lang={lang}
                 onSelectCategory={handleSelectCategory}
                 onSelectQuestionDirect={(q) => {
                   setSelectedCategoryId(q.categoryId)
@@ -364,6 +485,7 @@ export default function App() {
 
             {step === 'select-subcategory' && (
               <SubCategorySelectScreen
+                lang={lang}
                 category={activeCategory}
                 onSelectSubCategory={handleSelectSubCategory}
                 onBack={() => {
@@ -376,6 +498,7 @@ export default function App() {
 
             {step === 'select-question' && (
               <QuestionSelectScreen
+                lang={lang}
                 category={activeCategory}
                 subCategory={activeSubCategory}
                 onSelectQuestion={handleSelectQuestion}
@@ -389,6 +512,7 @@ export default function App() {
 
             {step === 'write-note' && selectedQuestion && (
               <PersonalNoteScreen
+                lang={lang}
                 question={selectedQuestion}
                 userNote={userNote}
                 onChangeNote={setUserNote}
@@ -403,6 +527,7 @@ export default function App() {
 
             {step === 'shuffle' && selectedQuestion && (
               <ShuffleScreen
+                lang={lang}
                 question={selectedQuestion}
                 userNote={userNote}
                 allowReversed={allowReversed}
@@ -419,9 +544,10 @@ export default function App() {
 
             {step === 'pick-cards' && selectedQuestion && (
               <CardPickerScreen
+                lang={lang}
                 question={selectedQuestion}
                 dealtDeck={dealtDeck}
-                pickedCards={pickedCards}
+                pickedCards={localizedPickedCards}
                 pickedDeckIndices={pickedDeckIndices}
                 onPickCard={handlePickCard}
                 onResetPicks={handleResetPicks}
@@ -436,6 +562,7 @@ export default function App() {
 
             {step === 'result' && readingResult && (
               <ResultScreen
+                lang={lang}
                 reading={readingResult}
                 userNote={userNote}
                 onGoHome={handleGoHome}
@@ -443,19 +570,19 @@ export default function App() {
               />
             )}
 
-            {step === 'encyclopedia' && <EncyclopediaScreen />}
+            {step === 'encyclopedia' && <EncyclopediaScreen lang={lang} />}
           </main>
 
           {/* Clean Bottom Navigation */}
           {showBottomNav && (
-            <nav className="bottom-nav" aria-label="하단 메뉴">
+            <nav className="bottom-nav" aria-label={ui.navBottomHome}>
               <button
                 type="button"
                 className={`bottom-nav-btn ${step === 'home' ? 'active' : ''}`}
                 onClick={handleGoHome}
               >
                 <Home size={19} />
-                <span>홈</span>
+                <span>{ui.navBottomHome}</span>
               </button>
 
               <button
@@ -464,7 +591,7 @@ export default function App() {
                 onClick={handleStartCategorySelect}
               >
                 <Compass size={19} />
-                <span>질문</span>
+                <span>{ui.navBottomAsk}</span>
               </button>
 
               <button
@@ -477,7 +604,7 @@ export default function App() {
                 }}
               >
                 <BookOpen size={19} />
-                <span>도감</span>
+                <span>{ui.navBottomDeck}</span>
               </button>
 
               <button
@@ -489,7 +616,7 @@ export default function App() {
                 }}
               >
                 <Clock size={19} />
-                <span>기록{savedReadings.length > 0 ? `(${savedReadings.length})` : ''}</span>
+                <span>{ui.navBottomLog}{savedReadings.length > 0 ? `(${savedReadings.length})` : ''}</span>
               </button>
             </nav>
           )}
@@ -497,6 +624,7 @@ export default function App() {
       </div>
 
       <HistoryDrawer
+        lang={lang}
         open={historyOpen}
         readings={savedReadings}
         onClose={() => setHistoryOpen(false)}

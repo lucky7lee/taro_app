@@ -1,37 +1,47 @@
 import React, { useMemo, useState } from 'react'
 import { ArrowLeft, ChevronRight, Search, X } from 'lucide-react'
-import { ALL_QUESTIONS, CATEGORIES } from '../data/questions'
 import type { Category, CategoryId, SubCategory, TarotQuestion } from '../types/tarot'
+import type { LangCode } from '../i18n/lang'
+import { getLocalizedAllQuestions, getLocalizedCategories } from '../i18n/questionsI18n'
+import { UI_DICT } from '../i18n/ui'
 import { CategoryIcon } from './CategoryIcon'
 
 /* Page 1: Big Category Selection (12 Categories + Instant Search across 122 Questions) */
 interface CategorySelectScreenProps {
+  lang: LangCode
   onSelectCategory: (id: CategoryId) => void
   onSelectQuestionDirect: (q: TarotQuestion) => void
 }
 
 export const CategorySelectScreen: React.FC<CategorySelectScreenProps> = ({
+  lang,
   onSelectCategory,
   onSelectQuestionDirect,
 }) => {
+  const ui = UI_DICT[lang]
   const [query, setQuery] = useState('')
+
+  const categories = useMemo(() => getLocalizedCategories(lang), [lang])
+  const allQuestions = useMemo(() => getLocalizedAllQuestions(lang), [lang])
 
   const matchedQuestions = useMemo(() => {
     const q = query.trim().toLowerCase()
     if (!q) return []
-    return ALL_QUESTIONS.filter(
-      (item) =>
-        item.title.toLowerCase().includes(q) ||
-        item.subtitle.toLowerCase().includes(q) ||
-        item.slots.some((s) => s.label.toLowerCase().includes(q))
-    ).slice(0, 12)
-  }, [query])
+    return allQuestions
+      .filter(
+        (item) =>
+          item.title.toLowerCase().includes(q) ||
+          item.subtitle.toLowerCase().includes(q) ||
+          item.slots.some((s) => s.label.toLowerCase().includes(q))
+      )
+      .slice(0, 12)
+  }, [query, allQuestions])
 
   return (
     <div>
       <div className="page-head">
-        <span className="step-badge">1단계 · 12개 주제 · {ALL_QUESTIONS.length}개 고민</span>
-        <h1 className="page-title">어떤 고민을 비춰볼까요?</h1>
+        <span className="step-badge">{ui.step1Badge(categories.length, allQuestions.length)}</span>
+        <h1 className="page-title">{ui.step1Title}</h1>
       </div>
 
       {/* Minimal Quick Search */}
@@ -50,7 +60,7 @@ export const CategorySelectScreen: React.FC<CategorySelectScreenProps> = ({
           type="text"
           value={query}
           onChange={(e) => setQuery(e.target.value)}
-          placeholder="고민 검색 (예: 재회, 이직, 시험, 투자, 이사...)"
+          placeholder={ui.searchPlaceholder}
           style={{
             width: '100%',
             padding: '10px 36px 10px 36px',
@@ -65,7 +75,7 @@ export const CategorySelectScreen: React.FC<CategorySelectScreenProps> = ({
           <button
             type="button"
             onClick={() => setQuery('')}
-            aria-label="검색어 지우기"
+            aria-label={ui.clearSearchAria}
             style={{
               position: 'absolute',
               right: 10,
@@ -84,7 +94,7 @@ export const CategorySelectScreen: React.FC<CategorySelectScreenProps> = ({
         <div className="choice-stack">
           {matchedQuestions.length === 0 ? (
             <div className="glass-panel" style={{ padding: '26px 16px', textAlign: 'center', fontSize: '0.86rem', color: 'var(--text-muted)' }}>
-              일치하는 질문이 없습니다. 아래 주제에서 직접 골라보세요.
+              {ui.searchEmpty}
             </div>
           ) : (
             matchedQuestions.map((q) => (
@@ -96,7 +106,9 @@ export const CategorySelectScreen: React.FC<CategorySelectScreenProps> = ({
               >
                 <div className="question-top">
                   <div className="question-title">{q.title}</div>
-                  <span className={`card-count-badge c${q.cardCount}`}>{q.cardCount}장</span>
+                  <span className={`card-count-badge c${q.cardCount}`}>
+                    {ui.cardCountBadge(q.cardCount)}
+                  </span>
                 </div>
                 <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
                   <div className="slot-preview-row">
@@ -114,7 +126,7 @@ export const CategorySelectScreen: React.FC<CategorySelectScreenProps> = ({
         </div>
       ) : (
         <div className="category-grid-clean">
-          {CATEGORIES.map((cat) => (
+          {categories.map((cat) => (
             <button
               key={cat.id}
               type="button"
@@ -139,30 +151,33 @@ export const CategorySelectScreen: React.FC<CategorySelectScreenProps> = ({
 
 /* Page 2: Sub-Category Selection */
 interface SubCategorySelectScreenProps {
+  lang: LangCode
   category: Category
   onSelectSubCategory: (subId: string) => void
   onBack: () => void
 }
 
 export const SubCategorySelectScreen: React.FC<SubCategorySelectScreenProps> = ({
+  lang,
   category,
   onSelectSubCategory,
   onBack,
 }) => {
+  const ui = UI_DICT[lang]
   return (
     <div>
       <div className="page-nav-bar">
         <button type="button" className="nav-back-btn" onClick={onBack}>
           <ArrowLeft size={15} />
-          <span>큰 주제</span>
+          <span>{ui.backToCategories}</span>
         </button>
       </div>
 
       <div className="page-head">
         <span className="step-badge" style={{ borderColor: category.accent, color: category.accent }}>
-          2단계 · {category.shortTitle}
+          {ui.step2Badge(category.shortTitle)}
         </span>
-        <h1 className="page-title">세부 주제를 골라주세요</h1>
+        <h1 className="page-title">{ui.step2Title}</h1>
       </div>
 
       <div className="choice-stack">
@@ -174,11 +189,11 @@ export const SubCategorySelectScreen: React.FC<SubCategorySelectScreenProps> = (
             onClick={() => onSelectSubCategory(sub.id)}
           >
             <div style={{ minWidth: 0 }}>
-              <div className="serif-title" style={{ fontSize: '1.06rem' }}>
+              <div className="serif-title" style={{ fontSize: '1.04rem' }}>
                 {sub.title}
               </div>
               <div style={{ fontSize: '0.8rem', color: 'var(--text-muted)', marginTop: 4 }}>
-                {sub.questions.length}개 질문
+                {ui.questionCountLabel(sub.questions.length)}
               </div>
             </div>
             <ChevronRight size={19} color="#E8C47A" style={{ flexShrink: 0 }} />
@@ -191,6 +206,7 @@ export const SubCategorySelectScreen: React.FC<SubCategorySelectScreenProps> = (
 
 /* Page 3: Specific Question Selection */
 interface QuestionSelectScreenProps {
+  lang: LangCode
   category: Category
   subCategory: SubCategory
   onSelectQuestion: (q: TarotQuestion) => void
@@ -198,11 +214,13 @@ interface QuestionSelectScreenProps {
 }
 
 export const QuestionSelectScreen: React.FC<QuestionSelectScreenProps> = ({
+  lang,
   category,
   subCategory,
   onSelectQuestion,
   onBack,
 }) => {
+  const ui = UI_DICT[lang]
   return (
     <div>
       <div className="page-nav-bar">
@@ -214,9 +232,9 @@ export const QuestionSelectScreen: React.FC<QuestionSelectScreenProps> = ({
 
       <div className="page-head">
         <span className="step-badge" style={{ borderColor: category.accent, color: category.accent }}>
-          3단계 · {subCategory.title}
+          {ui.step3Badge(subCategory.title)}
         </span>
-        <h1 className="page-title">질문을 골라주세요</h1>
+        <h1 className="page-title">{ui.step3Title}</h1>
       </div>
 
       <div className="choice-stack">
@@ -230,7 +248,7 @@ export const QuestionSelectScreen: React.FC<QuestionSelectScreenProps> = ({
             <div className="question-top">
               <div className="question-title">{q.title}</div>
               <span className={`card-count-badge c${q.cardCount}`}>
-                {q.cardCount}장
+                {ui.cardCountBadge(q.cardCount)}
               </span>
             </div>
 

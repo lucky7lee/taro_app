@@ -1,8 +1,11 @@
 import React from 'react'
 import { ArrowLeft, ArrowRight, Feather, Lock, Sparkles } from 'lucide-react'
 import type { TarotQuestion } from '../types/tarot'
+import type { LangCode } from '../i18n/lang'
+import { UI_DICT } from '../i18n/ui'
 
 interface PersonalNoteScreenProps {
+  lang: LangCode
   question: TarotQuestion
   userNote: string
   onChangeNote: (value: string) => void
@@ -13,27 +16,29 @@ interface PersonalNoteScreenProps {
 const MAX_LEN = 180
 
 export const PersonalNoteScreen: React.FC<PersonalNoteScreenProps> = ({
+  lang,
   question,
   userNote,
   onChangeNote,
   onBack,
   onProceed,
 }) => {
+  const ui = UI_DICT[lang]
   return (
     <div>
       <div className="page-nav-bar">
         <button type="button" className="nav-back-btn" onClick={onBack}>
           <ArrowLeft size={15} />
-          <span>질문 선택</span>
+          <span>{ui.backToQuestions}</span>
         </button>
         <span className={`card-count-badge c${question.cardCount}`}>
-          총 {question.cardCount}장 뽑기
+          {ui.cardCountLong(question.cardCount)}
         </span>
       </div>
 
       <section className="glass-panel note-panel">
         <div>
-          <h1 className="serif-title" style={{ fontSize: '1.18rem' }}>
+          <h1 className="serif-title" style={{ fontSize: '1.16rem' }}>
             {question.title}
           </h1>
           <div className="slot-preview-row" style={{ marginTop: 10 }}>
@@ -52,15 +57,17 @@ export const PersonalNoteScreen: React.FC<PersonalNoteScreenProps> = ({
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'space-between',
-              fontSize: '0.88rem',
+              gap: 8,
+              fontSize: '0.86rem',
               fontWeight: 600,
             }}
           >
-            <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
-              <Feather size={14} color="#E8C47A" />
-              추가로 하고 싶은 이야기 <span style={{ color: 'var(--text-muted)', fontWeight: 400 }}>(선택)</span>
+            <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+              <Feather size={14} color="#E8C47A" style={{ flexShrink: 0 }} />
+              <span>{ui.noteLabel}</span>{' '}
+              <span style={{ color: 'var(--text-muted)', fontWeight: 400 }}>{ui.noteOptional}</span>
             </span>
-            <span style={{ fontSize: '0.72rem', color: 'var(--text-muted)' }}>
+            <span style={{ fontSize: '0.72rem', color: 'var(--text-muted)', flexShrink: 0 }}>
               {userNote.length}/{MAX_LEN}
             </span>
           </label>
@@ -75,8 +82,8 @@ export const PersonalNoteScreen: React.FC<PersonalNoteScreenProps> = ({
           />
 
           <div style={{ display: 'flex', alignItems: 'center', gap: 5, fontSize: '0.73rem', color: 'var(--text-muted)' }}>
-            <Lock size={12} color="#B4924E" />
-            <span>서버로 전송되지 않고 기기 안에만 머뭅니다.</span>
+            <Lock size={12} color="#B4924E" style={{ flexShrink: 0 }} />
+            <span>{ui.notePrivacy}</span>
           </div>
         </div>
       </section>
@@ -85,19 +92,19 @@ export const PersonalNoteScreen: React.FC<PersonalNoteScreenProps> = ({
         <button
           type="button"
           className="btn-secondary"
-          style={{ flex: '0 0 auto', padding: '12px 16px' }}
+          style={{ flex: '0 0 auto', padding: '12px 15px' }}
           onClick={() => {
             onChangeNote('')
             onProceed()
           }}
         >
-          건너뛰기
+          {ui.btnSkip}
         </button>
 
         <button type="button" className="btn-primary" style={{ flex: 1 }} onClick={onProceed}>
-          <Sparkles size={16} />
-          <span>카드 섞기</span>
-          <ArrowRight size={15} />
+          <Sparkles size={16} style={{ flexShrink: 0 }} />
+          <span>{ui.btnShuffle}</span>
+          <ArrowRight size={15} style={{ flexShrink: 0 }} />
         </button>
       </div>
     </div>

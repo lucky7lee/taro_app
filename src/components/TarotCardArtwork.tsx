@@ -1,5 +1,7 @@
 import React from 'react'
 import type { SuitType, TarotCard } from '../types/tarot'
+import type { LangCode } from '../i18n/lang'
+import { getCardDisplayName, getLocalizedSuitMeta } from '../i18n/cardsI18n'
 
 interface CardBackProps {
   className?: string
@@ -655,12 +657,30 @@ function renderMinorArtwork(suit: Exclude<SuitType, 'major'>, number: number, p:
 interface TarotCardFaceProps {
   card: TarotCard
   isReversed?: boolean
+  lang?: LangCode
   className?: string
+}
+
+const REVERSED_SVG_LABEL: Record<LangCode, string> = {
+  ko: '역방향 ↺',
+  en: 'REVERSED ↺',
+  es: 'INVERTIDA ↺',
+  fr: 'INVERSÉE ↺',
+  ru: 'ПЕРЕВЁРН. ↺',
+}
+
+const UPRIGHT_ARIA_LABEL: Record<LangCode, string> = {
+  ko: '정방향',
+  en: 'Upright',
+  es: 'Al derecho',
+  fr: 'Endroit',
+  ru: 'Прямая',
 }
 
 export const TarotCardFace: React.FC<TarotCardFaceProps> = ({
   card,
   isReversed = false,
+  lang = 'ko',
   className = '',
 }) => {
   const p = getCardPalette(card)
@@ -668,13 +688,32 @@ export const TarotCardFace: React.FC<TarotCardFaceProps> = ({
   const auraId = `aura-${card.id}`
   const frameId = `frame-${card.id}`
 
+  const displayName = getCardDisplayName(card, lang)
+  const titleFontSize =
+    displayName.length <= 9
+      ? 15.5
+      : displayName.length <= 13
+        ? 13.5
+        : displayName.length <= 17
+          ? 11.6
+          : 10.2
+  const subLabel =
+    lang === 'en'
+      ? getLocalizedSuitMeta(card.suit, 'en').label.toUpperCase()
+      : card.nameEn.toUpperCase()
+  const subFontSize = subLabel.length <= 16 ? 9 : subLabel.length <= 21 ? 8 : 7.2
+  const titleFontFamily =
+    lang === 'ko'
+      ? 'Gowun Batang, serif'
+      : 'Georgia, "Times New Roman", serif'
+
   return (
     <svg
       viewBox="0 0 220 360"
       className={`tarot-svg ${className}`}
       xmlns="http://www.w3.org/2000/svg"
       role="img"
-      aria-label={`${card.nameKo} (${isReversed ? '역방향' : '정방향'})`}
+      aria-label={`${displayName} (${isReversed ? REVERSED_SVG_LABEL[lang] : UPRIGHT_ARIA_LABEL[lang]})`}
     >
       <defs>
         <linearGradient id={bgId} x1="0" y1="0" x2="0.7" y2="1">
@@ -740,45 +779,45 @@ export const TarotCardFace: React.FC<TarotCardFaceProps> = ({
       {/* Reversed Badge */}
       {isReversed && (
         <g>
-          <rect x="72" y="256" width="76" height="20" rx="10" fill="#351629" stroke="#F59AB3" strokeWidth="1" />
+          <rect x="64" y="256" width="92" height="20" rx="10" fill="#351629" stroke="#F59AB3" strokeWidth="1" />
           <text
             x="110"
-            y="270"
+            y="269.5"
             textAnchor="middle"
             fill="#FFD1DF"
-            fontSize="10"
-            fontFamily="Noto Sans KR, sans-serif"
+            fontSize="9.2"
+            fontFamily="Noto Sans KR, system-ui, sans-serif"
             fontWeight="700"
           >
-            역방향 ↺
+            {REVERSED_SVG_LABEL[lang]}
           </text>
         </g>
       )}
 
       {/* Ornate Bottom Name Plaque */}
-      <rect x="22" y="284" width="176" height="54" rx="10" fill="#0C0F21" fillOpacity="0.72" stroke={`url(#${frameId})`} strokeWidth="0.9" />
+      <rect x="20" y="284" width="180" height="54" rx="10" fill="#0C0F21" fillOpacity="0.72" stroke={`url(#${frameId})`} strokeWidth="0.9" />
       <text
         x="110"
         y="309"
         textAnchor="middle"
         fill="#FFF9EC"
-        fontSize="16"
-        fontFamily="Gowun Batang, serif"
+        fontSize={titleFontSize}
+        fontFamily={titleFontFamily}
         fontWeight="700"
-        letterSpacing="0.4"
+        letterSpacing="0.2"
       >
-        {card.nameKo}
+        {displayName}
       </text>
       <text
         x="110"
         y="328"
         textAnchor="middle"
         fill={p.primary}
-        fontSize="9.2"
-        fontFamily="Cinzel, serif"
-        letterSpacing="1.5"
+        fontSize={subFontSize}
+        fontFamily="Cinzel, Georgia, serif"
+        letterSpacing="1.1"
       >
-        {card.nameEn.toUpperCase()}
+        {subLabel}
       </text>
     </svg>
   )

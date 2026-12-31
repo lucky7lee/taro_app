@@ -9,11 +9,20 @@ import type {
 } from '../types/tarot'
 import { ELEMENT_META, SUIT_META } from '../data/deck'
 import { SPECIAL_PAIRS, SPECIAL_TRIADS } from '../data/tarotCombinations'
+import type { LangCode } from '../i18n/lang'
+import {
+  getCardDisplayName,
+  getLocalizedCardContent,
+  getLocalizedElementMeta,
+  getLocalizedSuitMeta,
+} from '../i18n/cardsI18n'
+import { READING_I18N } from '../i18n/readingI18n'
 
 export interface PositionReading {
   slotIndex: number
   slotLabel: string
   slotDescription: string
+  cardName: string
   cardNameKo: string
   cardNameEn: string
   isReversed: boolean
@@ -79,6 +88,7 @@ export interface AstrologyInsight {
 }
 
 export interface FullReadingResult {
+  lang: LangCode
   question: TarotQuestion
   drawnCards: DrawnCard[]
   overallTitle: string
@@ -105,7 +115,7 @@ export interface FullReadingResult {
   combinationCountLabel: string
 }
 
-const ROLE_LEAD_TEMPLATES: Record<PositionRole, { upright: string; reversed: string }> = {
+const ROLE_LEAD_TEMPLATES_KO: Record<PositionRole, { upright: string; reversed: string }> = {
   overview: { upright: '지금 이 질문을 가장 선명하게 관통하는 중심 기운은', reversed: '지금 흐름에서 먼저 짚고 넘어가야 할 숨은 과제는' },
   past: { upright: '지금 상황에 이르게 된 지나온 배경과 뿌리에는', reversed: '아직 완전히 정리되지 않고 남아 있는 과거의 여운에는' },
   present: { upright: '현재 당신이 서 있는 자리와 가장 뚜렷한 흐름은', reversed: '지금 이 순간 흐름이 잠시 주춤하거나 조율이 필요한 지점은' },
@@ -132,7 +142,7 @@ const ROLE_LEAD_TEMPLATES: Record<PositionRole, { upright: string; reversed: str
   strategy: { upright: '원하는 결과를 가장 영리하게 끌어당길 핵심 전략은', reversed: '효율을 떨어뜨리는 기존 방식에서 과감히 바꿀 전략 포인트는' },
 }
 
-const ELEMENT_DIGNITY_MATRIX: Record<string, { relation: string; title: string; body: string }> = {
+const ELEMENT_DIGNITY_MATRIX_KO: Record<string, { relation: string; title: string; body: string }> = {
   'fire+fire': { relation: '동원소 증폭', title: '불 × 불 · 멈추지 않는 열정과 추진력', body: '행동력과 의지가 매우 강하게 증폭되어 있습니다. 정체된 상황을 단숨에 돌파하는 힘이 탁월하지만, 성급함으로 과열되지 않게 호흡만 조절하면 압도적 성과를 냅니다.' },
   'water+water': { relation: '동원소 증폭', title: '물 × 물 · 깊고 섬세한 감정의 공명', body: '감수성과 직관, 정서적 유대가 매우 짙게 흐릅니다. 차가운 계산보다 진심과 공감의 언어가 훨씬 크게 작용하며, 속마음을 솔직히 나눌수록 깊은 치유와 연결이 일어납니다.' },
   'air+air': { relation: '동원소 증폭', title: '공기 × 공기 · 명철한 지성과 결단', body: '이성적 분석, 대화, 명확한 판단이 흐름을 주도합니다. 본질을 꿰뚫는 통찰이 뛰어나지만 생각이 과열되어 망설이지 않도록 작은 실행으로 연결하세요.' },
@@ -145,19 +155,19 @@ const ELEMENT_DIGNITY_MATRIX: Record<string, { relation: string; title: string; 
   'air+earth': { relation: '상극 긴장 (Opposing)', title: '공기 × 흙 · 이상적 계획과 현실적 무게의 조율 (긴장·전환)', body: '빠르게 바꾸려는 생각(공기)과 안전하게 지키려는 현실(흙)이 팽팽히 맞섭니다. 머릿속 이상을 한 단계씩 현실 조건에 맞춰 다듬으면 단단한 전략이 완성됩니다.' },
 }
 
-const ORIENTATION_FLOW_1: Record<string, { title: string; body: string }> = {
+const ORIENTATION_FLOW_1_KO: Record<string, { title: string; body: string }> = {
   U: { title: '정방향 에너지 · 막힘없이 열린 흐름', body: '카드가 정방향으로 놓여 본래의 기운이 자연스럽고 투명하게 작동합니다. 불필요한 의심보다 흐름을 믿고 당당히 나아가기 좋습니다.' },
   R: { title: '역방향 에너지 · 내면 점검과 속도 조절', body: '카드가 역방향으로 놓인 것은 나쁜 예언이 아니라 "밖으로 밀어붙이기 전에 숨은 변수나 내면의 컨디션을 먼저 챙기라"는 다정한 보호 신호입니다.' },
 }
 
-const ORIENTATION_FLOW_2: Record<string, { title: string; body: string }> = {
+const ORIENTATION_FLOW_2_KO: Record<string, { title: string; body: string }> = {
   UU: { title: '정 → 정 · 막힘없이 이어지는 순방향 흐름', body: '두 카드 모두 정방향으로 열려 에너지의 저항이 적습니다. 의도한 방향대로 자연스럽고 매끄럽게 흘러가는 긍정적 리듬입니다.' },
   UR: { title: '정 → 역 · 좋은 출발 뒤 챙겨야 할 후반 변수', body: '초반의 기운은 밝지만 후반부에 망설임이나 숨은 변수가 놓여 있습니다. 방심하지 않고 디테일과 페이스를 챙기면 흐름을 끝까지 지킵니다.' },
   RU: { title: '역 → 정 · 초반의 답답함을 딛고 열리는 반전', body: '처음에는 막히거나 조심스러웠던 기운이 뒤로 갈수록 시원하게 풀리며 정방향으로 회복됩니다. 고비를 넘길수록 상황이 유리해집니다.' },
   RR: { title: '역 → 역 · 잠시 멈춰 내면을 정비하는 리셋 구간', body: '두 카드 모두 역방향으로 놓여 지금은 속도를 늦추고 내면의 기준과 현실 조건을 재정비할 때입니다. 점검 뒤에 움직이면 훨씬 안전합니다.' },
 }
 
-const ORIENTATION_FLOW_3: Record<string, { title: string; body: string }> = {
+const ORIENTATION_FLOW_3_KO: Record<string, { title: string; body: string }> = {
   UUU: { title: '정 → 정 → 정 · 처음부터 끝까지 순풍 아크', body: '세 장 모두 정방향으로 정렬되어 에너지가 맑고 곧게 흐릅니다. 열린 순풍을 믿고 자신 있게 추진해도 좋은 최상의 리듬입니다.' },
   UUR: { title: '정 → 정 → 역 · 순조로운 전개 끝, 마무리 점검', body: '초·중반 흐름은 탄탄하지만 마지막 단계에서 방심하거나 마무리가 느슨해지지 않도록 끝까지 디테일을 챙기는 것이 핵심입니다.' },
   URU: { title: '정 → 역 → 정 · 중간 변수를 넘어 해피엔딩으로', body: '시작과 끝이 모두 밝고 중간에 잠시 흔들리는 고비가 끼어 있습니다. 중간 변수를 유연하게 넘기면 결국 원하던 좋은 결실에 닿습니다.' },
@@ -168,7 +178,7 @@ const ORIENTATION_FLOW_3: Record<string, { title: string; body: string }> = {
   RRR: { title: '역 → 역 → 역 · 겉보다 속을 먼저 돌보는 전환 신호', body: '세 장 모두 역방향이 나온 것은 억지로 밖에서 밀어붙이기보다 잠시 멈춰 근본 방향과 내면의 피로부터 살피라는 명확한 보호 메시지입니다.' },
 }
 
-const MISSING_ELEMENT_TIPS: Record<ElementType, string> = {
+const MISSING_ELEMENT_TIPS_KO: Record<ElementType, string> = {
   fire: '열정·실행(불)의 기운이 적습니다. 고민만 길어지지 않도록 오늘 아주 작은 행동 하나를 바로 실행해 불씨를 켜 보세요.',
   water: '감정·공감(물)의 기운이 적습니다. 효율과 논리도 좋지만, 내 마음의 기분과 상대의 감정을 부드럽게 살피는 온기를 더해 보세요.',
   air: '이성·소통(공기)의 기운이 적습니다. 감이나 분위기에만 맡기지 말고 생각을 글로 정리하거나 솔직한 대화를 나누면 훨씬 선명해집니다.',
@@ -176,7 +186,7 @@ const MISSING_ELEMENT_TIPS: Record<ElementType, string> = {
   spirit: '운명적 관점보다 지금 일상의 주체적 선택이 중요한 시기입니다.',
 }
 
-const PLANET_THEMES: Array<{ key: string; label: string; trait: string }> = [
+const PLANET_THEMES_KO: Array<{ key: string; label: string; trait: string }> = [
   { key: '태양', label: '태양 (활력·성공)', trait: '숨김없는 진실과 당당한 자신감이 흐름을 환하게 밝히는 시기입니다.' },
   { key: '달', label: '달 (직관·감수성)', trait: '겉으로 드러난 말보다 내면의 감정선과 직관이 훨씬 정확하게 작동합니다.' },
   { key: '금성', label: '금성 (사랑·풍요)', trait: '사랑, 미적 감각, 관계의 조화와 경제적 풍요가 자연스럽게 끌어당겨집니다.' },
@@ -212,7 +222,7 @@ function verdictToScore(verdict: YesNoVerdict): number {
   }
 }
 
-function buildYesNoSummary(drawnCards: DrawnCard[]): YesNoSummary {
+function buildYesNoSummary(drawnCards: DrawnCard[], lang: LangCode): YesNoSummary {
   const weights = drawnCards.length === 3 ? [0.25, 0.3, 0.45] : drawnCards.length === 2 ? [0.55, 0.45] : [1]
   const weightedScore = Math.round(
     drawnCards.reduce((acc, item, idx) => {
@@ -222,66 +232,133 @@ function buildYesNoSummary(drawnCards: DrawnCard[]): YesNoSummary {
     }, 0)
   )
 
-  if (weightedScore >= 80) {
-    return { verdict: 'strong_yes', badgeLabel: '강한 YES', title: '확신을 가지고 나아가도 좋은 긍정 신호입니다', description: '카드의 에너지가 명쾌하게 열려 있습니다. 망설임으로 타이밍을 놓치기보다 당신의 의지를 믿고 한 걸음 내디뎌 보세요.', score: weightedScore }
+  const verdict: YesNoVerdict =
+    weightedScore >= 80
+      ? 'strong_yes'
+      : weightedScore >= 64
+        ? 'soft_yes'
+        : weightedScore >= 48
+          ? 'neutral'
+          : weightedScore >= 33
+            ? 'soft_no'
+            : 'strong_no'
+
+  if (lang !== 'ko') {
+    const t = READING_I18N[lang].yesNo[verdict]
+    return { verdict, badgeLabel: t.badgeLabel, title: t.title, description: t.description, score: weightedScore }
   }
-  if (weightedScore >= 64) {
-    return { verdict: 'soft_yes', badgeLabel: '부드러운 YES', title: '긍정적인 방향이지만 작은 디테일을 챙기면 더 좋습니다', description: '전반적인 흐름이 당신 편을 향하고 있습니다. 핵심 조건 한두 가지만 차분히 점검하며 진행하면 만족스러운 결과를 얻습니다.', score: weightedScore }
+
+  if (verdict === 'strong_yes') {
+    return { verdict, badgeLabel: '강한 YES', title: '확신을 가지고 나아가도 좋은 긍정 신호입니다', description: '카드의 에너지가 명쾌하게 열려 있습니다. 망설임으로 타이밍을 놓치기보다 당신의 의지를 믿고 한 걸음 내디뎌 보세요.', score: weightedScore }
   }
-  if (weightedScore >= 48) {
-    return { verdict: 'neutral', badgeLabel: '신중한 보류 · WAIT', title: '지금 즉답을 내리기보다 조금 더 지켜볼 타이밍입니다', description: '긍정과 신중 에너지가 팽팽하게 맞물려 있습니다. 아직 드러나지 않은 정보가 있거나 타이밍을 조금 늦췄을 때 훨씬 유리한 조건이 열립니다.', score: weightedScore }
+  if (verdict === 'soft_yes') {
+    return { verdict, badgeLabel: '부드러운 YES', title: '긍정적인 방향이지만 작은 디테일을 챙기면 더 좋습니다', description: '전반적인 흐름이 당신 편을 향하고 있습니다. 핵심 조건 한두 가지만 차분히 점검하며 진행하면 만족스러운 결과를 얻습니다.', score: weightedScore }
   }
-  if (weightedScore >= 33) {
-    return { verdict: 'soft_no', badgeLabel: '완곡한 NO', title: '지금 방식 그대로는 아쉬움이 남을 수 있어 재검토가 좋습니다', description: '현재의 타이밍이나 조건에 숨은 변수가 있습니다. 방향을 수정하거나 준비를 보완한 뒤 다시 움직이는 편이 현명합니다.', score: weightedScore }
+  if (verdict === 'neutral') {
+    return { verdict, badgeLabel: '신중한 보류 · WAIT', title: '지금 즉답을 내리기보다 조금 더 지켜볼 타이밍입니다', description: '긍정과 신중 에너지가 팽팽하게 맞물려 있습니다. 아직 드러나지 않은 정보가 있거나 타이밍을 조금 늦췄을 때 훨씬 유리한 조건이 열립니다.', score: weightedScore }
   }
-  return { verdict: 'strong_no', badgeLabel: '단호한 NO', title: '지금은 멈추고 나를 보호하는 선택이 가장 현명합니다', description: '무리하게 진행하면 에너지 소모나 아쉬운 변수가 클 가능성이 높습니다. 잠시 멈추고 더 안전한 대안을 찾아보세요.', score: weightedScore }
+  if (verdict === 'soft_no') {
+    return { verdict, badgeLabel: '완곡한 NO', title: '지금 방식 그대로는 아쉬움이 남을 수 있어 재검토가 좋습니다', description: '현재의 타이밍이나 조건에 숨은 변수가 있습니다. 방향을 수정하거나 준비를 보완한 뒤 다시 움직이는 편이 현명합니다.', score: weightedScore }
+  }
+  return { verdict, badgeLabel: '단호한 NO', title: '지금은 멈추고 나를 보호하는 선택이 가장 현명합니다', description: '무리하게 진행하면 에너지 소모나 아쉬운 변수가 클 가능성이 높습니다. 잠시 멈추고 더 안전한 대안을 찾아보세요.', score: weightedScore }
 }
 
-function buildOptionComparison(drawnCards: DrawnCard[]): OptionComparisonSummary | undefined {
+function buildOptionComparison(
+  drawnCards: DrawnCard[],
+  categoryId: CategoryId,
+  lang: LangCode
+): OptionComparisonSummary | undefined {
   const slotA = drawnCards.find((d) => d.slot.role === 'optionA')
   const slotB = drawnCards.find((d) => d.slot.role === 'optionB')
   if (!slotA || !slotB) return undefined
 
-  const dataA = slotA.isReversed ? slotA.card.reversed : slotA.card.upright
-  const dataB = slotB.isReversed ? slotB.card.reversed : slotB.card.upright
-  const scoreA = dataA.energyScore
-  const scoreB = dataB.energyScore
+  const rawA = slotA.isReversed ? slotA.card.reversed : slotA.card.upright
+  const rawB = slotB.isReversed ? slotB.card.reversed : slotB.card.upright
+  const viewA = getLocalizedCardContent(slotA.card, slotA.isReversed, categoryId, lang)
+  const viewB = getLocalizedCardContent(slotB.card, slotB.isReversed, categoryId, lang)
+
+  const scoreA = rawA.energyScore
+  const scoreB = rawB.energyScore
   const diff = scoreA - scoreB
 
+  const revShort = lang === 'ko' ? '역' : READING_I18N[lang].reversedShort
+  const optionALabel = `${slotA.slot.shortLabel} · ${viewA.name}${slotA.isReversed ? `(${revShort})` : ''}`
+  const optionBLabel = `${slotB.slot.shortLabel} · ${viewB.name}${slotB.isReversed ? `(${revShort})` : ''}`
+
   if (Math.abs(diff) <= 6) {
+    if (lang !== 'ko') {
+      const tie = READING_I18N[lang].optionTie(
+        slotA.slot.shortLabel,
+        viewA.keywords[0],
+        slotB.slot.shortLabel,
+        viewB.keywords[0]
+      )
+      return {
+        winner: 'tie',
+        title: tie.title,
+        optionALabel,
+        optionBLabel,
+        optionAScore: scoreA,
+        optionBScore: scoreB,
+        explanation: tie.explanation,
+      }
+    }
     return {
       winner: 'tie',
       title: '두 선택지의 에너지가 팽팽하게 균형을 이루고 있습니다',
-      optionALabel: `${slotA.slot.shortLabel} · ${slotA.card.nameKo}${slotA.isReversed ? '(역)' : ''}`,
-      optionBLabel: `${slotB.slot.shortLabel} · ${slotB.card.nameKo}${slotB.isReversed ? '(역)' : ''}`,
+      optionALabel,
+      optionBLabel,
       optionAScore: scoreA,
       optionBScore: scoreB,
-      explanation: `두 길 모두 장단점이 뚜렷합니다. ${slotA.slot.shortLabel}${josa(slotA.slot.shortLabel, '은', '는')} '${dataA.keywords[0]}'의 결을, ${slotB.slot.shortLabel}${josa(slotB.slot.shortLabel, '은', '는')} '${dataB.keywords[0]}'의 결을 띠니 지금 내 마음이 더 편안히 끌리는 가치에 무게를 두세요.`,
+      explanation: `두 길 모두 장단점이 뚜렷합니다. ${slotA.slot.shortLabel}${josa(slotA.slot.shortLabel, '은', '는')} '${viewA.keywords[0]}'의 결을, ${slotB.slot.shortLabel}${josa(slotB.slot.shortLabel, '은', '는')} '${viewB.keywords[0]}'의 결을 띠니 지금 내 마음이 더 편안히 끌리는 가치에 무게를 두세요.`,
     }
   }
 
   const winner = diff > 0 ? 'A' : 'B'
   const winItem = winner === 'A' ? slotA : slotB
   const loseItem = winner === 'A' ? slotB : slotA
-  const winData = winner === 'A' ? dataA : dataB
-  const loseData = winner === 'A' ? dataB : dataA
+  const winView = winner === 'A' ? viewA : viewB
+  const loseView = winner === 'A' ? viewB : viewA
+
+  if (lang !== 'ko') {
+    const res = READING_I18N[lang].optionWin(
+      winItem.slot.shortLabel,
+      winView.name,
+      winItem.isReversed,
+      winView.keywords[0],
+      winView.keywords[1],
+      loseItem.slot.shortLabel,
+      loseView.name,
+      loseView.keywords[0]
+    )
+    return {
+      winner,
+      title: res.title,
+      optionALabel,
+      optionBLabel,
+      optionAScore: scoreA,
+      optionBScore: scoreB,
+      explanation: res.explanation,
+    }
+  }
 
   return {
     winner,
     title: `${winItem.slot.shortLabel} 쪽에 훨씬 밝고 순조로운 기운이 실려 있습니다`,
-    optionALabel: `${slotA.slot.shortLabel} · ${slotA.card.nameKo}${slotA.isReversed ? '(역)' : ''}`,
-    optionBLabel: `${slotB.slot.shortLabel} · ${slotB.card.nameKo}${slotB.isReversed ? '(역)' : ''}`,
+    optionALabel,
+    optionBLabel,
     optionAScore: scoreA,
     optionBScore: scoreB,
-    explanation: `${winItem.slot.shortLabel}의 '${winItem.card.nameKo}(${winItem.isReversed ? '역방향' : '정방향'})'${josa(winItem.card.nameKo, '은', '는')} '${winData.keywords[0]}'와 '${winData.keywords[1]}'의 흐름을 열어줍니다. 반면 ${loseItem.slot.shortLabel}의 '${loseItem.card.nameKo}'${josa(loseItem.card.nameKo, '은', '는')} '${loseData.keywords[0]}'에 따른 변수가 커 보이므로 현재 시점에서는 ${winItem.slot.shortLabel} 쪽이 더 유리합니다.`,
+    explanation: `${winItem.slot.shortLabel}의 '${winView.name}(${winItem.isReversed ? '역방향' : '정방향'})'${josa(winView.name, '은', '는')} '${winView.keywords[0]}'와 '${winView.keywords[1]}'의 흐름을 열어줍니다. 반면 ${loseItem.slot.shortLabel}의 '${loseView.name}'${josa(loseView.name, '은', '는')} '${loseView.keywords[0]}'에 따른 변수가 커 보이므로 현재 시점에서는 ${winItem.slot.shortLabel} 쪽이 더 유리합니다.`,
   }
 }
 
-function buildAstrologyInsight(drawnCards: DrawnCard[]): AstrologyInsight {
+function buildAstrologyInsight(drawnCards: DrawnCard[], categoryId: CategoryId, lang: LangCode): AstrologyInsight {
+  const planets = lang === 'ko' ? PLANET_THEMES_KO : READING_I18N[lang].planets
   const matched: Array<{ label: string; trait: string }> = []
   const seen = new Set<string>()
   for (const d of drawnCards) {
-    for (const p of PLANET_THEMES) {
+    for (const p of planets) {
       if (d.card.astrology.includes(p.key) && !seen.has(p.key)) {
         seen.add(p.key)
         matched.push({ label: p.label, trait: p.trait })
@@ -290,34 +367,51 @@ function buildAstrologyInsight(drawnCards: DrawnCard[]): AstrologyInsight {
   }
 
   if (matched.length === 0) {
-    const primary = drawnCards[drawnCards.length - 1].card
-    const elMeta = ELEMENT_META[primary.element]
+    const primary = drawnCards[drawnCards.length - 1]
+    const primaryView = getLocalizedCardContent(primary.card, primary.isReversed, categoryId, lang)
+    const elMeta = getLocalizedElementMeta(primary.card.element, lang)
+    if (lang !== 'ko') {
+      const fb = READING_I18N[lang].astrologyFallback(primaryView.astrology, elMeta.trait)
+      return { planets: [primaryView.astrology], title: fb.title, body: fb.body }
+    }
     return {
-      planets: [primary.astrology],
-      title: `${primary.astrology} · ${elMeta.trait}`,
-      body: `이번 스프레드에는 '${primary.astrology}'의 별빛 기운이 중심을 잡고 있습니다. ${elMeta.trait}의 감각을 살려 움직일 때 가장 자연스럽게 운이 열립니다.`,
+      planets: [primary.card.astrology],
+      title: `${primary.card.astrology} · ${elMeta.trait}`,
+      body: `이번 스프레드에는 '${primary.card.astrology}'의 별빛 기운이 중심을 잡고 있습니다. ${elMeta.trait}의 감각을 살려 움직일 때 가장 자연스럽게 운이 열립니다.`,
     }
   }
 
   if (matched.length === 1) {
     return {
       planets: [matched[0].label],
-      title: `${matched[0].label}의 점성학 기운`,
+      title: lang === 'ko' ? `${matched[0].label}의 점성학 기운` : READING_I18N[lang].astrologySingle(matched[0].label),
       body: matched[0].trait,
     }
   }
 
+  const p1 = matched[0].label.split(' ')[0]
+  const p2 = matched[1].label.split(' ')[0]
   return {
     planets: matched.slice(0, 3).map((m) => m.label),
-    title: `${matched[0].label.split(' ')[0]} × ${matched[1].label.split(' ')[0]} 행성 공명`,
-    body: `${matched[0].trait} 여기에 ${matched[1].trait}`,
+    title: lang === 'ko' ? `${p1} × ${p2} 행성 공명` : READING_I18N[lang].astrologyPair(p1, p2),
+    body: lang === 'ko' ? `${matched[0].trait} 여기에 ${matched[1].trait}` : `${matched[0].trait} ${matched[1].trait}`,
   }
 }
 
-function buildTimingForecast(drawnCards: DrawnCard[], dominantElement: ElementType): TimingForecast {
+function buildTimingForecast(drawnCards: DrawnCard[], dominantElement: ElementType, lang: LangCode): TimingForecast {
   const reversedCount = drawnCards.filter((d) => d.isReversed).length
   const majorCount = drawnCards.filter((d) => d.card.arcana === 'major').length
   const hasSlow = reversedCount >= Math.ceil(drawnCards.length / 2)
+
+  if (lang !== 'ko') {
+    const t = READING_I18N[lang].timing
+    if (majorCount === drawnCards.length && drawnCards.length >= 2) {
+      return hasSlow ? t.majorSlow : t.majorFast
+    }
+    const elKey: Exclude<ElementType, 'spirit'> =
+      dominantElement === 'spirit' ? 'earth' : dominantElement
+    return hasSlow ? t.byElement[elKey].slow : t.byElement[elKey].fast
+  }
 
   if (majorCount === drawnCards.length && drawnCards.length >= 2) {
     return {
@@ -339,13 +433,53 @@ function buildTimingForecast(drawnCards: DrawnCard[], dominantElement: ElementTy
   }
 }
 
-function detectCourtAndNumerologySynergies(drawnCards: DrawnCard[]): SynergyInsight[] {
+function detectCourtAndNumerologySynergies(drawnCards: DrawnCard[], lang: LangCode): SynergyInsight[] {
   const results: SynergyInsight[] = []
   if (drawnCards.length < 2) return results
 
   const minors = drawnCards.filter((d) => d.card.arcana === 'minor')
   const courts = minors.filter((d) => d.card.number >= 11)
   const aces = minors.filter((d) => d.card.number === 1)
+
+  if (lang !== 'ko') {
+    const r = READING_I18N[lang]
+    if (courts.length >= 2) {
+      const rankCounts = new Map<number, number>()
+      for (const c of courts) rankCounts.set(c.card.number, (rankCounts.get(c.card.number) ?? 0) + 1)
+      if ((rankCounts.get(14) ?? 0) >= 2) results.push({ tag: r.courtTag, ...r.courtKing })
+      else if ((rankCounts.get(13) ?? 0) >= 2) results.push({ tag: r.courtTag, ...r.courtQueen })
+      else if ((rankCounts.get(12) ?? 0) >= 2) results.push({ tag: r.courtTag, ...r.courtKnight })
+      else if ((rankCounts.get(11) ?? 0) >= 2) results.push({ tag: r.courtTag, ...r.courtPage })
+      else results.push({ tag: r.courtTag, ...r.courtMixed })
+    }
+
+    if (aces.length >= 2) {
+      results.push({ tag: r.numTag, ...r.numAce })
+    } else {
+      const counts = new Map<number, number>()
+      for (const m of minors) {
+        if (m.card.number >= 2 && m.card.number <= 10) {
+          counts.set(m.card.number, (counts.get(m.card.number) ?? 0) + 1)
+        }
+      }
+      for (const [num, count] of counts.entries()) {
+        if (count >= 2 && r.numRepeat[num]) {
+          results.push({ tag: r.numTag, ...r.numRepeat[num] })
+          break
+        }
+      }
+    }
+
+    if (drawnCards.length === 3) {
+      const nums = drawnCards.map((d) => d.card.number)
+      const seq = `${nums[0]} → ${nums[1]} → ${nums[2]}`
+      if (nums[0] < nums[1] && nums[1] < nums[2]) results.push({ tag: r.arcTag, ...r.arcUp(seq) })
+      else if (nums[0] > nums[1] && nums[1] > nums[2]) results.push({ tag: r.arcTag, ...r.arcDown(seq) })
+      else if (nums[1] > nums[0] && nums[1] > nums[2]) results.push({ tag: r.arcTag, ...r.arcPeak(seq) })
+      else if (nums[1] < nums[0] && nums[1] < nums[2]) results.push({ tag: r.arcTag, ...r.arcValley(seq) })
+    }
+    return results
+  }
 
   if (courts.length >= 2) {
     const rankCounts = new Map<number, number>()
@@ -392,7 +526,6 @@ function detectCourtAndNumerologySynergies(drawnCards: DrawnCard[]): SynergyInsi
     }
   }
 
-  // Numerical Arcs across 3 cards (Ascending, Descending, Peak, Valley)
   if (drawnCards.length === 3) {
     const nums = drawnCards.map((d) => d.card.number)
     if (nums[0] < nums[1] && nums[1] < nums[2]) {
@@ -409,25 +542,51 @@ function detectCourtAndNumerologySynergies(drawnCards: DrawnCard[]): SynergyInsi
   return results
 }
 
-function buildSynergies(drawnCards: DrawnCard[]): SynergyInsight[] {
+function buildSynergies(
+  drawnCards: DrawnCard[],
+  categoryId: CategoryId,
+  lang: LangCode
+): SynergyInsight[] {
   const insights: SynergyInsight[] = []
   const ids = new Set(drawnCards.map((d) => d.card.id))
+  const byId = new Map(drawnCards.map((d) => [d.card.id, d]))
 
-  // 0. Iconic 3-Card Triads (highest rarity!)
+  // 0. Iconic 3-Card Triads
   if (drawnCards.length === 3) {
     for (const triad of SPECIAL_TRIADS) {
       if (ids.has(triad.cards[0]) && ids.has(triad.cards[1]) && ids.has(triad.cards[2])) {
-        insights.push({ tag: '희귀 3카드 대조합', title: triad.title, body: triad.body })
+        if (lang === 'ko') {
+          insights.push({ tag: '희귀 3카드 대조합', title: triad.title, body: triad.body })
+        } else {
+          const r = READING_I18N[lang]
+          const v0 = getLocalizedCardContent(byId.get(triad.cards[0])!.card, false, categoryId, lang)
+          const v1 = getLocalizedCardContent(byId.get(triad.cards[1])!.card, false, categoryId, lang)
+          const v2 = getLocalizedCardContent(byId.get(triad.cards[2])!.card, false, categoryId, lang)
+          insights.push({
+            tag: r.triadTag,
+            ...r.triadSummary(v0.name, v1.name, v2.name, v0.keywords[0], v1.keywords[0], v2.keywords[0]),
+          })
+        }
         break
       }
     }
   }
 
-  // 1. Iconic 2-Card Special Pairings (100 curated combos, up to 2 matches)
+  // 1. Iconic 2-Card Special Pairings (up to 2 matches)
   let matchedPairs = 0
   for (const rule of SPECIAL_PAIRS) {
     if (ids.has(rule.cards[0]) && ids.has(rule.cards[1])) {
-      insights.push({ tag: '스페셜 조합', title: rule.title, body: rule.body })
+      if (lang === 'ko') {
+        insights.push({ tag: '스페셜 조합', title: rule.title, body: rule.body })
+      } else {
+        const r = READING_I18N[lang]
+        const v0 = getLocalizedCardContent(byId.get(rule.cards[0])!.card, false, categoryId, lang)
+        const v1 = getLocalizedCardContent(byId.get(rule.cards[1])!.card, false, categoryId, lang)
+        insights.push({
+          tag: r.pairTag,
+          ...r.pairSummary(v0.name, v1.name, v0.keywords[0], v1.keywords[0], v0.summary, v1.summary),
+        })
+      }
       matchedPairs++
       if (matchedPairs >= 2) break
     }
@@ -435,6 +594,55 @@ function buildSynergies(drawnCards: DrawnCard[]): SynergyInsight[] {
 
   // 2. Major vs Minor Arcana & Suit Dominance
   const majorCount = drawnCards.filter((d) => d.card.arcana === 'major').length
+  if (lang !== 'ko') {
+    const r = READING_I18N[lang]
+    if (drawnCards.length === 1) {
+      if (majorCount === 1) {
+        insights.push({ tag: r.arcanaTag, ...r.arcana1Major })
+      } else {
+        const s = getLocalizedSuitMeta(drawnCards[0].card.suit, lang)
+        insights.push({ tag: r.suitTag, ...r.arcana1Minor(s.label, s.description) })
+      }
+    } else if (majorCount === drawnCards.length) {
+      insights.push({ tag: r.arcanaTag, ...r.arcanaAllMajor(majorCount) })
+    } else if (majorCount >= 1) {
+      insights.push({ tag: r.arcanaTag, ...r.arcanaMixed(majorCount, drawnCards.length - majorCount) })
+    } else {
+      const uniqueSuits = Array.from(new Set(drawnCards.map((d) => d.card.suit)))
+      if (uniqueSuits.length === 1) {
+        const s = getLocalizedSuitMeta(uniqueSuits[0], lang)
+        insights.push({ tag: r.singleSuitTag, ...r.arcanaSingleSuit(s.label, s.description) })
+      } else {
+        insights.push({ tag: r.arcanaTag, ...r.arcanaAllMinor })
+      }
+    }
+
+    // 3. Orientation Flow Pattern (all 14 cases)
+    const orientKey = drawnCards.map((d) => (d.isReversed ? 'R' : 'U')).join('')
+    if (drawnCards.length === 1 && r.orient1[orientKey]) insights.push(r.orient1[orientKey])
+    else if (drawnCards.length === 2 && r.orient2[orientKey]) insights.push(r.orient2[orientKey])
+    else if (drawnCards.length === 3 && r.orient3[orientKey]) insights.push(r.orient3[orientKey])
+
+    // 4. Elemental Dignity
+    if (drawnCards.length >= 2) {
+      const unique = Array.from(new Set(drawnCards.map((d) => d.card.element)))
+      if (unique.length === 1) {
+        const match = r.dignities[`${unique[0]}+${unique[0]}`]
+        if (match) insights.push(match)
+      } else if (unique.length === 2) {
+        const match = r.dignities[`${unique[0]}+${unique[1]}`] ?? r.dignities[`${unique[1]}+${unique[0]}`]
+        if (match) insights.push(match)
+      } else {
+        const labels = unique.map((el) => getLocalizedElementMeta(el, lang).shortLabel).join(' · ')
+        insights.push(r.dignityMulti(labels))
+      }
+    }
+
+    insights.push(...detectCourtAndNumerologySynergies(drawnCards, lang))
+    return insights
+  }
+
+  // Korean path
   if (drawnCards.length === 1) {
     if (majorCount === 1) {
       insights.push({ tag: '아르카나 비중', title: '메이저 아르카나 출현 · 결코 가볍지 않은 핵심 메시지', body: '78장 중 22장뿐인 메이저 아르카나가 단 한 장의 리딩에서 직접 나왔습니다. 지금의 질문은 단순한 스쳐가는 고민이 아니라 삶의 중요한 전환점을 비추고 있습니다.' })
@@ -448,8 +656,7 @@ function buildSynergies(drawnCards: DrawnCard[]): SynergyInsight[] {
     } else if (majorCount >= 1) {
       insights.push({ tag: '아르카나 비중', title: `메이저 ${majorCount}장 · 마이너 ${drawnCards.length - majorCount}장의 균형`, body: '삶의 큰 방향을 비추는 메이저 카드와 일상의 실천을 돕는 마이너 카드가 균형 있게 섞였습니다. 큰 흐름은 이미 열려 있으니 작은 실천을 성실히 맞출 때 결실이 맺힙니다.' })
     } else {
-      const minorSuits = drawnCards.map((d) => d.card.suit)
-      const uniqueSuits = Array.from(new Set(minorSuits))
+      const uniqueSuits = Array.from(new Set(drawnCards.map((d) => d.card.suit)))
       if (uniqueSuits.length === 1) {
         const s = SUIT_META[uniqueSuits[0]]
         insights.push({ tag: '단일 수트 집중', title: `전부 ${s.labelKo} · 한 영역에 에너지를 집중하는 시기`, body: `모든 카드가 '${s.labelKo}'로 통일되었습니다. ${s.description} 영역이 지금 질문의 100% 핵심이므로 다른 잡념을 덜고 이 본질에 집중하세요.` })
@@ -459,27 +666,24 @@ function buildSynergies(drawnCards: DrawnCard[]): SynergyInsight[] {
     }
   }
 
-  // 3. Orientation Flow Pattern (all 14 cases)
   const orientKey = drawnCards.map((d) => (d.isReversed ? 'R' : 'U')).join('')
-  if (drawnCards.length === 1 && ORIENTATION_FLOW_1[orientKey]) {
-    insights.push({ tag: '정·역방향 흐름', ...ORIENTATION_FLOW_1[orientKey] })
-  } else if (drawnCards.length === 2 && ORIENTATION_FLOW_2[orientKey]) {
-    insights.push({ tag: '정·역방향 흐름', ...ORIENTATION_FLOW_2[orientKey] })
-  } else if (drawnCards.length === 3 && ORIENTATION_FLOW_3[orientKey]) {
-    insights.push({ tag: '정·역방향 흐름', ...ORIENTATION_FLOW_3[orientKey] })
+  if (drawnCards.length === 1 && ORIENTATION_FLOW_1_KO[orientKey]) {
+    insights.push({ tag: '정·역방향 흐름', ...ORIENTATION_FLOW_1_KO[orientKey] })
+  } else if (drawnCards.length === 2 && ORIENTATION_FLOW_2_KO[orientKey]) {
+    insights.push({ tag: '정·역방향 흐름', ...ORIENTATION_FLOW_2_KO[orientKey] })
+  } else if (drawnCards.length === 3 && ORIENTATION_FLOW_3_KO[orientKey]) {
+    insights.push({ tag: '정·역방향 흐름', ...ORIENTATION_FLOW_3_KO[orientKey] })
   }
 
-  // 4. Elemental Dignity
   if (drawnCards.length >= 2) {
-    const elements = drawnCards.map((d) => d.card.element)
-    const unique = Array.from(new Set(elements))
+    const unique = Array.from(new Set(drawnCards.map((d) => d.card.element)))
     if (unique.length === 1) {
-      const match = ELEMENT_DIGNITY_MATRIX[`${unique[0]}+${unique[0]}`]
+      const match = ELEMENT_DIGNITY_MATRIX_KO[`${unique[0]}+${unique[0]}`]
       if (match) insights.push({ tag: `원소 궁합 · ${match.relation}`, title: match.title, body: match.body })
     } else if (unique.length === 2) {
       const match =
-        ELEMENT_DIGNITY_MATRIX[`${unique[0]}+${unique[1]}`] ??
-        ELEMENT_DIGNITY_MATRIX[`${unique[1]}+${unique[0]}`]
+        ELEMENT_DIGNITY_MATRIX_KO[`${unique[0]}+${unique[1]}`] ??
+        ELEMENT_DIGNITY_MATRIX_KO[`${unique[1]}+${unique[0]}`]
       if (match) insights.push({ tag: `원소 궁합 · ${match.relation}`, title: match.title, body: match.body })
     } else {
       const labels = unique.map((el) => ELEMENT_META[el].labelKo.split(' ')[0]).join(' · ')
@@ -491,14 +695,13 @@ function buildSynergies(drawnCards: DrawnCard[]): SynergyInsight[] {
     }
   }
 
-  // 5. Court Cards & Numerology
-  insights.push(...detectCourtAndNumerologySynergies(drawnCards))
-
+  insights.push(...detectCourtAndNumerologySynergies(drawnCards, 'ko'))
   return insights
 }
 
 function computeElementBalance(
   drawnCards: DrawnCard[],
+  lang: LangCode,
   shadowCard?: { card: TarotCard; isReversed: boolean }
 ): {
   dominant: ElementType
@@ -526,22 +729,26 @@ function computeElementBalance(
   }
 
   const total = allCards.length || 1
-  const balance: ElementBalanceItem[] = (['fire', 'water', 'air', 'earth'] as const).map((el) => ({
-    element: el,
-    label: ELEMENT_META[el].labelKo.split(' ')[0],
-    symbol: ELEMENT_META[el].symbol,
-    color: ELEMENT_META[el].color,
-    count: counts[el],
-    pct: Math.round((counts[el] / total) * 100),
-  }))
+  const balance: ElementBalanceItem[] = (['fire', 'water', 'air', 'earth'] as const).map((el) => {
+    const meta = getLocalizedElementMeta(el, lang)
+    return {
+      element: el,
+      label: meta.shortLabel,
+      symbol: meta.symbol,
+      color: meta.color,
+      count: counts[el],
+      pct: Math.round((counts[el] / total) * 100),
+    }
+  })
 
   const missing = (['fire', 'water', 'air', 'earth'] as const).filter((el) => drawnOnlyCounts[el] === 0)
   return { dominant: best, missing, balance }
 }
 
-const DIRECTIONS = ['동쪽 (새 출발)', '남쪽 (열정·활기)', '서쪽 (치유·감성)', '북쪽 (안정·집중)', '남동쪽 (풍요·인연)', '북서쪽 (지혜·결단)']
+const DIRECTIONS_KO = ['동쪽 (새 출발)', '남쪽 (열정·활기)', '서쪽 (치유·감성)', '북쪽 (안정·집중)', '남동쪽 (풍요·인연)', '북서쪽 (지혜·결단)']
 
-function getCombinationCountLabel(cardCount: 1 | 2 | 3): string {
+function getCombinationCountLabel(cardCount: 1 | 2 | 3, lang: LangCode): string {
+  if (lang !== 'ko') return READING_I18N[lang].comboCount[cardCount]
   if (cardCount === 1) return '24,024가지 경우의 수 (1카드 + 숨은 바닥 카드)'
   if (cardCount === 2) return '3,651,648가지 경우의 수 (2카드 + 숨은 바닥 카드)'
   return '547,747,200가지 경우의 수 (3카드 + 숨은 바닥 카드)'
@@ -550,31 +757,38 @@ function getCombinationCountLabel(cardCount: 1 | 2 | 3): string {
 export function generateFullReading(
   question: TarotQuestion,
   drawnCards: DrawnCard[],
-  shadowCard?: { card: TarotCard; isReversed: boolean }
+  shadowCard?: { card: TarotCard; isReversed: boolean },
+  lang: LangCode = 'ko'
 ): FullReadingResult {
   const categoryId: CategoryId = question.categoryId
 
   const positionReadings: PositionReading[] = drawnCards.map((item) => {
-    const data = item.isReversed ? item.card.reversed : item.card.upright
-    const roleTemplate = ROLE_LEAD_TEMPLATES[item.slot.role]
-    const leadPrefix = item.isReversed ? roleTemplate.reversed : roleTemplate.upright
-    const orientLabel = item.isReversed ? '역방향' : '정방향'
-    const catText = data.categories[categoryId] ?? data.categories.daily
+    const rawData = item.isReversed ? item.card.reversed : item.card.upright
+    const view = getLocalizedCardContent(item.card, item.isReversed, categoryId, lang)
+    let roleLead = ''
+    if (lang === 'ko') {
+      const roleTemplate = ROLE_LEAD_TEMPLATES_KO[item.slot.role]
+      const leadPrefix = item.isReversed ? roleTemplate.reversed : roleTemplate.upright
+      roleLead = `${leadPrefix} '${view.name} (${item.isReversed ? '역방향' : '정방향'})'의 에너지로 나타났습니다.`
+    } else {
+      roleLead = READING_I18N[lang].roleLead(item.slot.role, view.name, item.isReversed)
+    }
 
     return {
       slotIndex: item.slot.index,
       slotLabel: item.slot.label,
       slotDescription: item.slot.description,
-      cardNameKo: item.card.nameKo,
+      cardName: view.name,
+      cardNameKo: view.name,
       cardNameEn: item.card.nameEn,
       isReversed: item.isReversed,
-      headline: data.summary,
-      roleLead: `${leadPrefix} '${item.card.nameKo} (${orientLabel})'의 에너지로 나타났습니다.`,
-      categoryInsight: catText,
-      essence: data.essence,
-      advice: data.advice,
-      keywords: data.keywords,
-      energyScore: data.energyScore,
+      headline: view.summary,
+      roleLead,
+      categoryInsight: view.categoryInsight,
+      essence: view.essence,
+      advice: view.advice,
+      keywords: view.keywords,
+      energyScore: rawData.energyScore,
     }
   })
 
@@ -583,60 +797,92 @@ export function generateFullReading(
   )
 
   const { dominant: dominantElement, missing: missingElements, balance: elementBalance } =
-    computeElementBalance(drawnCards, shadowCard)
+    computeElementBalance(drawnCards, lang, shadowCard)
   const primaryMissing = missingElements[0] ?? 'earth'
-  const missingElementAdvice = MISSING_ELEMENT_TIPS[primaryMissing]
+  const missingElementAdvice =
+    lang === 'ko'
+      ? MISSING_ELEMENT_TIPS_KO[primaryMissing]
+      : READING_I18N[lang].missingElement[primaryMissing]
 
-  const astrologyInsight = buildAstrologyInsight(drawnCards)
-  const timingForecast = buildTimingForecast(drawnCards, dominantElement)
-  const synergies = buildSynergies(drawnCards)
-  const yesNoSummary = question.isYesNo ? buildYesNoSummary(drawnCards) : undefined
+  const astrologyInsight = buildAstrologyInsight(drawnCards, categoryId, lang)
+  const timingForecast = buildTimingForecast(drawnCards, dominantElement, lang)
+  const synergies = buildSynergies(drawnCards, categoryId, lang)
+  const yesNoSummary = question.isYesNo ? buildYesNoSummary(drawnCards, lang) : undefined
   const optionComparison = question.isOptionComparison
-    ? buildOptionComparison(drawnCards)
+    ? buildOptionComparison(drawnCards, categoryId, lang)
     : undefined
 
   const primaryCard = drawnCards[drawnCards.length - 1]
-  const primaryData = primaryCard.isReversed
-    ? primaryCard.card.reversed
-    : primaryCard.card.upright
-
-  const primaryName = primaryCard.card.nameKo
-  const primarySubject = `'${primaryName}'${josa(primaryName, '이', '가')}`
+  const primaryView = getLocalizedCardContent(primaryCard.card, primaryCard.isReversed, categoryId, lang)
 
   let overallTitle = ''
-  if (overallScore >= 82) {
-    overallTitle = `빛나는 순풍 · ${primarySubject} 여는 긍정과 도약의 흐름`
-  } else if (overallScore >= 65) {
-    overallTitle = `안정과 성장 · ${primarySubject} 안내하는 지혜로운 전진`
-  } else if (overallScore >= 48) {
-    overallTitle = `균형과 전환 · ${primarySubject} 비추는 점검의 타이밍`
+  if (lang !== 'ko') {
+    overallTitle = READING_I18N[lang].overallTitle(overallScore, primaryView.name)
   } else {
-    overallTitle = `숨 고르기와 보호 · ${primarySubject} 건네는 내면 재정비`
+    const primarySubject = `'${primaryView.name}'${josa(primaryView.name, '이', '가')}`
+    if (overallScore >= 82) overallTitle = `빛나는 순풍 · ${primarySubject} 여는 긍정과 도약의 흐름`
+    else if (overallScore >= 65) overallTitle = `안정과 성장 · ${primarySubject} 안내하는 지혜로운 전진`
+    else if (overallScore >= 48) overallTitle = `균형과 전환 · ${primarySubject} 비추는 점검의 타이밍`
+    else overallTitle = `숨 고르기와 보호 · ${primarySubject} 건네는 내면 재정비`
   }
 
   let overallSummary = ''
   if (drawnCards.length === 1) {
-    overallSummary = `${positionReadings[0].headline} ${positionReadings[0].categoryInsight}`
+    overallSummary =
+      lang === 'ko'
+        ? `${positionReadings[0].headline} ${positionReadings[0].categoryInsight}`
+        : positionReadings[0].categoryInsight
   } else if (drawnCards.length === 2) {
     const first = positionReadings[0]
     const second = positionReadings[1]
-    overallSummary = `${first.slotLabel} 자리의 '${first.cardNameKo}'(${first.isReversed ? '역방향' : '정방향'})가 보여준 '${first.keywords[0]}'의 기운이, ${second.slotLabel} 자리의 '${second.cardNameKo}'(${second.isReversed ? '역방향' : '정방향'})가 전하는 '${second.keywords[0]}'의 메시지와 맞물려 있습니다. ${primaryData.advice}`
+    if (lang !== 'ko') {
+      overallSummary = READING_I18N[lang].overallSummary2(
+        first.slotLabel,
+        first.cardName,
+        first.keywords[0],
+        second.slotLabel,
+        second.cardName,
+        second.keywords[0],
+        primaryView.advice
+      )
+    } else {
+      overallSummary = `${first.slotLabel} 자리의 '${first.cardName}'(${first.isReversed ? '역방향' : '정방향'})가 보여준 '${first.keywords[0]}'의 기운이, ${second.slotLabel} 자리의 '${second.cardName}'(${second.isReversed ? '역방향' : '정방향'})가 전하는 '${second.keywords[0]}'의 메시지와 맞물려 있습니다. ${primaryView.advice}`
+    }
   } else {
     const first = positionReadings[0]
     const middle = positionReadings[1]
     const last = positionReadings[2]
-    overallSummary = `'${first.cardNameKo}(${first.keywords[0]})'에서 출발한 흐름이 '${middle.cardNameKo}(${middle.keywords[0]})'의 핵심 변수를 거쳐, 최종적으로 '${last.cardNameKo}(${last.keywords[0]})'의 방향으로 모여들고 있습니다. ${last.headline} ${primaryData.advice}`
+    if (lang !== 'ko') {
+      overallSummary = READING_I18N[lang].overallSummary3(
+        first.cardName,
+        first.keywords[0],
+        middle.cardName,
+        middle.keywords[0],
+        last.cardName,
+        last.keywords[0],
+        last.headline,
+        primaryView.advice
+      )
+    } else {
+      overallSummary = `'${first.cardName}(${first.keywords[0]})'에서 출발한 흐름이 '${middle.cardName}(${middle.keywords[0]})'의 핵심 변수를 거쳐, 최종적으로 '${last.cardName}(${last.keywords[0]})'의 방향으로 모여들고 있습니다. ${last.headline} ${primaryView.advice}`
+    }
   }
 
   const shadowCardInsight: ShadowCardInsight | undefined = shadowCard
     ? (() => {
-        const sData = shadowCard.isReversed ? shadowCard.card.reversed : shadowCard.card.upright
-        const sCatText = sData.categories[categoryId] ?? sData.categories.daily
+        const sView = getLocalizedCardContent(shadowCard.card, shadowCard.isReversed, categoryId, lang)
+        const orientText =
+          lang === 'ko'
+            ? shadowCard.isReversed ? '역방향' : '정방향'
+            : shadowCard.isReversed ? READING_I18N[lang].reversedLabel : READING_I18N[lang].uprightLabel
         return {
           card: shadowCard.card,
           isReversed: shadowCard.isReversed,
-          headline: `${shadowCard.card.nameKo} (${shadowCard.isReversed ? '역방향' : '정방향'}) · ${sData.keywords[0]}`,
-          message: `덱 가장 바닥에 숨어 있던 카드입니다. 겉으로 드러나진 않았지만 이번 고민의 무의식적 배경에는 '${sData.summary}' ${sCatText}`,
+          headline: `${getCardDisplayName(shadowCard.card, lang)} (${orientText}) · ${sView.keywords[0]}`,
+          message:
+            lang === 'ko'
+              ? `덱 가장 바닥에 숨어 있던 카드입니다. 겉으로 드러나진 않았지만 이번 고민의 무의식적 배경에는 '${sView.summary}' ${sView.categoryInsight}`
+              : READING_I18N[lang].shadowMessage(sView.summary, sView.categoryInsight),
         }
       })()
     : undefined
@@ -644,26 +890,40 @@ export function generateFullReading(
   const sortedByScore = [...positionReadings].sort((a, b) => b.energyScore - a.energyScore)
   const bestCard = sortedByScore[0]
   const cautionCard = sortedByScore[sortedByScore.length - 1]
-  const doGuide = bestCard.isReversed
-    ? `${bestCard.cardNameKo}(역방향)이 알려주는 내면 점검에 집중하세요. ${bestCard.advice}`
-    : `${bestCard.cardNameKo}의 강점인 '${bestCard.keywords[0]}'${josa(bestCard.keywords[0], '을', '를')} 살려 움직이세요. ${bestCard.advice}`
+  const isCaution = cautionCard.isReversed || cautionCard.energyScore < 55
+
+  const doGuide =
+    lang !== 'ko'
+      ? READING_I18N[lang].doGuide(bestCard.cardName, bestCard.isReversed, bestCard.keywords[0], bestCard.advice)
+      : bestCard.isReversed
+        ? `${bestCard.cardName}(역방향)이 알려주는 내면 점검에 집중하세요. ${bestCard.advice}`
+        : `${bestCard.cardName}의 강점인 '${bestCard.keywords[0]}'${josa(bestCard.keywords[0], '을', '를')} 살려 움직이세요. ${bestCard.advice}`
+
   const dontGuide =
-    cautionCard.isReversed || cautionCard.energyScore < 55
-      ? `'${cautionCard.keywords[0]}'에 흔들려 성급히 반응하는 태도를 피하세요. ${cautionCard.advice}`
-      : `좋은 흐름에 안주해 기본 점검을 놓치지 않도록 유의하세요. ${missingElementAdvice}`
+    lang !== 'ko'
+      ? READING_I18N[lang].dontGuide(isCaution, cautionCard.keywords[0], cautionCard.advice, missingElementAdvice)
+      : isCaution
+        ? `'${cautionCard.keywords[0]}'에 흔들려 성급히 반응하는 태도를 피하세요. ${cautionCard.advice}`
+        : `좋은 흐름에 안주해 기본 점검을 놓치지 않도록 유의하세요. ${missingElementAdvice}`
 
   const actionSteps: string[] = positionReadings.map((p, idx) =>
     positionReadings.length === 1 ? p.advice : `[${idx + 1}. ${p.slotLabel}] ${p.advice}`
   )
   if (actionSteps.length < 3) {
-    actionSteps.push(`[균형 보완] ${missingElementAdvice}`)
+    const prefix = lang === 'ko' ? '균형 보완' : READING_I18N[lang].balanceStepPrefix
+    actionSteps.push(`[${prefix}] ${missingElementAdvice}`)
   }
 
-  const numSeed = drawnCards.reduce((sum, d) => sum + d.card.number + (d.isReversed ? 7 : 3), shadowCard ? shadowCard.card.number : 1)
+  const numSeed = drawnCards.reduce(
+    (sum, d) => sum + d.card.number + (d.isReversed ? 7 : 3),
+    shadowCard ? shadowCard.card.number : 1
+  )
   const luckyNumber = (numSeed % 9) + 1
-  const luckyDirection = DIRECTIONS[numSeed % DIRECTIONS.length]
+  const dirList = lang === 'ko' ? DIRECTIONS_KO : READING_I18N[lang].directions
+  const luckyDirection = dirList[numSeed % dirList.length]
 
   return {
+    lang,
     question,
     drawnCards,
     overallTitle,
@@ -683,10 +943,10 @@ export function generateFullReading(
     doGuide,
     dontGuide,
     actionSteps,
-    luckyColor: primaryCard.card.luckyColor,
+    luckyColor: primaryView.luckyColor,
     luckyNumber,
     luckyDirection,
-    affirmation: primaryCard.card.affirmation,
-    combinationCountLabel: getCombinationCountLabel(question.cardCount),
+    affirmation: primaryView.affirmation,
+    combinationCountLabel: getCombinationCountLabel(question.cardCount, lang),
   }
 }
