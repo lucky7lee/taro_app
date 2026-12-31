@@ -5,8 +5,9 @@ import { MINOR_WANDS } from './minorWands'
 import { MINOR_CUPS } from './minorCups'
 import { MINOR_SWORDS } from './minorSwords'
 import { MINOR_PENTACLES } from './minorPentacles'
+import { hydrateCardWithAllCategories } from './extendedCategories'
 
-export const TAROT_DECK: TarotCard[] = [
+const RAW_DECK: TarotCard[] = [
   ...MAJOR_ARCANA_PART_1,
   ...MAJOR_ARCANA_PART_2,
   ...MINOR_WANDS,
@@ -14,6 +15,8 @@ export const TAROT_DECK: TarotCard[] = [
   ...MINOR_SWORDS,
   ...MINOR_PENTACLES,
 ]
+
+export const TAROT_DECK: TarotCard[] = RAW_DECK.map(hydrateCardWithAllCategories)
 
 export const TAROT_CARD_MAP: Record<string, TarotCard> = Object.fromEntries(
   TAROT_DECK.map((card) => [card.id, card])
@@ -41,8 +44,8 @@ export const SUIT_META = {
   cups: {
     labelKo: '컵 (성배)',
     labelEn: 'Cups · Water',
-    elementKo: '물 · 감정과 사랑',
     color: '#7BB8E6',
+    elementKo: '물 · 감정과 사랑',
     description: '사랑, 감정, 직관, 공감과 인간관계를 비추는 물의 원소',
   },
   swords: {

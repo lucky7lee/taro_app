@@ -4,6 +4,18 @@ node_modules/
 # Production build
 dist/
 
+# Android local build & private signing keys (NEVER commit signing keys!)
+android/.gradle/
+android/build/
+android/app/build/
+android/local.properties
+android/keystore.properties
+android/*.jks
+android/*.keystore
+android/app/*.jks
+android/app/*.keystore
+release/
+
 # Logs
 *.log
 npm-debug.log*

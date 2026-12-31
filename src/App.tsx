@@ -352,7 +352,14 @@ export default function App() {
             )}
 
             {step === 'select-category' && (
-              <CategorySelectScreen onSelectCategory={handleSelectCategory} />
+              <CategorySelectScreen
+                onSelectCategory={handleSelectCategory}
+                onSelectQuestionDirect={(q) => {
+                  setSelectedCategoryId(q.categoryId)
+                  setSelectedSubId(q.subCategoryId)
+                  handleSelectQuestion(q)
+                }}
+              />
             )}
 
             {step === 'select-subcategory' && (

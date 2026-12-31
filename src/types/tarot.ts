@@ -1,11 +1,32 @@
 export type CategoryId =
   | 'daily'
   | 'love'
+  | 'marriage'
+  | 'relationship'
+  | 'money'
+  | 'career'
+  | 'business'
+  | 'study'
+  | 'choice'
+  | 'move'
+  | 'health'
+  | 'healing'
+
+export type BaseCategoryId =
+  | 'daily'
+  | 'love'
   | 'relationship'
   | 'money'
   | 'career'
   | 'choice'
   | 'healing'
+
+export type ExtendedCategoryId =
+  | 'marriage'
+  | 'business'
+  | 'study'
+  | 'move'
+  | 'health'
 
 export type ElementType = 'fire' | 'water' | 'air' | 'earth' | 'spirit'
 export type ArcanaType = 'major' | 'minor'
@@ -31,6 +52,11 @@ export type PositionRole =
   | 'self'
   | 'other'
   | 'outcome'
+  | 'timing'
+  | 'environment'
+  | 'foundation'
+  | 'healthState'
+  | 'strategy'
 
 export type YesNoVerdict =
   | 'strong_yes'
@@ -46,7 +72,7 @@ export interface CardOrientationData {
   advice: string
   yesNo: YesNoVerdict
   energyScore: number
-  categories: Record<CategoryId, string>
+  categories: Record<BaseCategoryId, string> & Partial<Record<ExtendedCategoryId, string>>
 }
 
 export interface TarotCard {
@@ -98,14 +124,29 @@ export interface SubCategory {
   questions: TarotQuestion[]
 }
 
+export type CategoryIconName =
+  | 'sun'
+  | 'heart'
+  | 'home'
+  | 'users'
+  | 'coins'
+  | 'briefcase'
+  | 'rocket'
+  | 'graduation'
+  | 'compass'
+  | 'plane'
+  | 'activity'
+  | 'moon'
+
 export interface Category {
   id: CategoryId
   title: string
   shortTitle: string
+  shortTag: string
   subtitle: string
   accent: string
   glowColor: string
-  iconName: 'sun' | 'heart' | 'users' | 'coins' | 'briefcase' | 'compass' | 'moon'
+  iconName: CategoryIconName
   subCategories: SubCategory[]
 }
 

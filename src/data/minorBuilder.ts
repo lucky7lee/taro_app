@@ -1,5 +1,5 @@
 import type {
-  CategoryId,
+  BaseCategoryId,
   ElementType,
   SuitType,
   TarotCard,
@@ -34,7 +34,7 @@ export interface MinorCardSpec {
   reversed: MinorOrientationSpec
 }
 
-function toCategories(spec: MinorOrientationSpec): Record<CategoryId, string> {
+function toCategories(spec: MinorOrientationSpec): Record<BaseCategoryId, string> {
   return {
     daily: spec.daily,
     love: spec.love,

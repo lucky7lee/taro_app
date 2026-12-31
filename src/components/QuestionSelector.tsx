@@ -1,42 +1,124 @@
-import React from 'react'
-import { ArrowLeft, ChevronRight } from 'lucide-react'
-import { CATEGORIES } from '../data/questions'
+import React, { useMemo, useState } from 'react'
+import { ArrowLeft, ChevronRight, Search, X } from 'lucide-react'
+import { ALL_QUESTIONS, CATEGORIES } from '../data/questions'
 import type { Category, CategoryId, SubCategory, TarotQuestion } from '../types/tarot'
 import { CategoryIcon } from './CategoryIcon'
 
-const SHORT_TAGS: Record<CategoryId, string> = {
-  daily: '하루 · 주간 흐름',
-  love: '속마음 · 인연',
-  relationship: '소통 · 관계',
-  money: '재물 · 소비',
-  career: '이직 · 시험',
-  choice: 'Yes / No · 선택',
-  healing: '위로 · 마음 회복',
-}
-
-/* Page 1: Big Category Selection */
+/* Page 1: Big Category Selection (12 Categories + Instant Search across 122 Questions) */
 interface CategorySelectScreenProps {
   onSelectCategory: (id: CategoryId) => void
+  onSelectQuestionDirect: (q: TarotQuestion) => void
 }
 
 export const CategorySelectScreen: React.FC<CategorySelectScreenProps> = ({
   onSelectCategory,
+  onSelectQuestionDirect,
 }) => {
+  const [query, setQuery] = useState('')
+
+  const matchedQuestions = useMemo(() => {
+    const q = query.trim().toLowerCase()
+    if (!q) return []
+    return ALL_QUESTIONS.filter(
+      (item) =>
+        item.title.toLowerCase().includes(q) ||
+        item.subtitle.toLowerCase().includes(q) ||
+        item.slots.some((s) => s.label.toLowerCase().includes(q))
+    ).slice(0, 12)
+  }, [query])
+
   return (
     <div>
       <div className="page-head">
-        <span className="step-badge">1단계 · 큰 주제</span>
+        <span className="step-badge">1단계 · 12개 주제 · {ALL_QUESTIONS.length}개 고민</span>
         <h1 className="page-title">어떤 고민을 비춰볼까요?</h1>
       </div>
 
-      <div className="category-grid-clean">
-        {CATEGORIES.map((cat, idx) => {
-          const isLastOdd = idx === CATEGORIES.length - 1 && CATEGORIES.length % 2 === 1
-          return (
+      {/* Minimal Quick Search */}
+      <div style={{ position: 'relative', marginBottom: 14 }}>
+        <Search
+          size={15}
+          style={{
+            position: 'absolute',
+            left: 13,
+            top: '50%',
+            transform: 'translateY(-50%)',
+            color: 'var(--text-muted)',
+          }}
+        />
+        <input
+          type="text"
+          value={query}
+          onChange={(e) => setQuery(e.target.value)}
+          placeholder="고민 검색 (예: 재회, 이직, 시험, 투자, 이사...)"
+          style={{
+            width: '100%',
+            padding: '10px 36px 10px 36px',
+            borderRadius: 13,
+            background: 'rgba(16, 20, 38, 0.85)',
+            border: '1px solid rgba(232, 196, 122, 0.22)',
+            fontSize: '16px',
+            outline: 'none',
+          }}
+        />
+        {query && (
+          <button
+            type="button"
+            onClick={() => setQuery('')}
+            aria-label="검색어 지우기"
+            style={{
+              position: 'absolute',
+              right: 10,
+              top: '50%',
+              transform: 'translateY(-50%)',
+              color: 'var(--text-muted)',
+              padding: 4,
+            }}
+          >
+            <X size={15} />
+          </button>
+        )}
+      </div>
+
+      {query.trim() ? (
+        <div className="choice-stack">
+          {matchedQuestions.length === 0 ? (
+            <div className="glass-panel" style={{ padding: '26px 16px', textAlign: 'center', fontSize: '0.86rem', color: 'var(--text-muted)' }}>
+              일치하는 질문이 없습니다. 아래 주제에서 직접 골라보세요.
+            </div>
+          ) : (
+            matchedQuestions.map((q) => (
+              <button
+                key={q.id}
+                type="button"
+                className="question-card"
+                onClick={() => onSelectQuestionDirect(q)}
+              >
+                <div className="question-top">
+                  <div className="question-title">{q.title}</div>
+                  <span className={`card-count-badge c${q.cardCount}`}>{q.cardCount}장</span>
+                </div>
+                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
+                  <div className="slot-preview-row">
+                    {q.slots.map((slot, idx) => (
+                      <span key={slot.index} className="slot-chip">
+                        {idx + 1}. {slot.shortLabel}
+                      </span>
+                    ))}
+                  </div>
+                  <ChevronRight size={17} color="#E8C47A" style={{ flexShrink: 0 }} />
+                </div>
+              </button>
+            ))
+          )}
+        </div>
+      ) : (
+        <div className="category-grid-clean">
+          {CATEGORIES.map((cat) => (
             <button
               key={cat.id}
               type="button"
-              className={`category-tile ${isLastOdd ? 'span-full' : ''}`}
+              className="category-tile"
               style={{ '--cat-accent': cat.accent } as React.CSSProperties}
               onClick={() => onSelectCategory(cat.id)}
             >
@@ -45,13 +127,12 @@ export const CategorySelectScreen: React.FC<CategorySelectScreenProps> = ({
               </div>
               <div style={{ flex: 1, minWidth: 0 }}>
                 <div className="cat-tile-title">{cat.shortTitle}</div>
-                <div className="cat-tile-tag">{SHORT_TAGS[cat.id]}</div>
+                <div className="cat-tile-tag">{cat.shortTag}</div>
               </div>
-              {isLastOdd && <ChevronRight size={18} color="rgba(232,196,122,0.75)" />}
             </button>
-          )
-        })}
-      </div>
+          ))}
+        </div>
+      )}
     </div>
   )
 }

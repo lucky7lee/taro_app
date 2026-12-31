@@ -8,6 +8,7 @@ import type {
   YesNoVerdict,
 } from '../types/tarot'
 import { ELEMENT_META, SUIT_META } from '../data/deck'
+import { SPECIAL_PAIRS, SPECIAL_TRIADS } from '../data/tarotCombinations'
 
 export interface PositionReading {
   slotIndex: number
@@ -62,6 +63,21 @@ export interface ShadowCardInsight {
   message: string
 }
 
+export interface ElementBalanceItem {
+  element: Exclude<ElementType, 'spirit'>
+  label: string
+  symbol: string
+  color: string
+  count: number
+  pct: number
+}
+
+export interface AstrologyInsight {
+  planets: string[]
+  title: string
+  body: string
+}
+
 export interface FullReadingResult {
   question: TarotQuestion
   drawnCards: DrawnCard[]
@@ -69,8 +85,10 @@ export interface FullReadingResult {
   overallSummary: string
   overallScore: number
   dominantElement: ElementType
+  elementBalance: ElementBalanceItem[]
   missingElements: ElementType[]
   missingElementAdvice: string
+  astrologyInsight: AstrologyInsight
   timingForecast: TimingForecast
   shadowCardInsight?: ShadowCardInsight
   positionReadings: PositionReading[]
@@ -81,145 +99,39 @@ export interface FullReadingResult {
   dontGuide: string
   actionSteps: string[]
   luckyColor: { name: string; hex: string }
+  luckyNumber: number
+  luckyDirection: string
   affirmation: string
   combinationCountLabel: string
 }
 
 const ROLE_LEAD_TEMPLATES: Record<PositionRole, { upright: string; reversed: string }> = {
-  overview: {
-    upright: '지금 이 질문을 가장 선명하게 관통하는 중심 기운은',
-    reversed: '지금 흐름에서 먼저 짚고 넘어가야 할 숨은 과제는',
-  },
-  past: {
-    upright: '지금 상황에 이르게 된 지나온 배경과 뿌리에는',
-    reversed: '아직 완전히 정리되지 않고 남아 있는 과거의 여운에는',
-  },
-  present: {
-    upright: '현재 당신이 서 있는 자리와 가장 뚜렷한 흐름은',
-    reversed: '지금 이 순간 흐름이 잠시 주춤하거나 조율이 필요한 지점은',
-  },
-  future: {
-    upright: '현재의 기운이 자연스럽게 이어지며 다가올 다음 장면은',
-    reversed: '다가올 흐름에서 미리 대비하고 방향을 다듬어야 할 변수는',
-  },
-  advice: {
-    upright: '카드가 지금 당신에게 가장 다정하고 명쾌하게 건네는 해법은',
-    reversed: '막힌 흐름을 풀기 위해 지금 내려놓거나 전환해야 할 태도는',
-  },
-  obstacle: {
-    upright: '진행 과정에서 미리 살피고 지혜롭게 넘어야 할 핵심 변수는',
-    reversed: '겉으로 잘 보이지 않지만 속으로 피로나 브레이크가 되는 요소는',
-  },
-  luck: {
-    upright: '기분 좋은 행운과 돌파구를 열어줄 가장 빛나는 포인트는',
-    reversed: '놓치기 쉽지만 시선을 조금만 바꾸면 행운으로 돌아설 단서는',
-  },
-  surface: {
-    upright: '겉으로 드러나는 태도와 의식적으로 보여지는 모습은',
-    reversed: '겉으로 보이는 표정이나 말투 뒤에 살짝 어긋나 있는 부분은',
-  },
-  inner: {
-    upright: '쉽게 꺼내지 못하지만 마음 가장 깊은 곳에 자리한 진심은',
-    reversed: '스스로도 인정하기 망설이거나 억누르고 있는 내면의 속마음은',
-  },
-  hidden: {
-    upright: '아직 눈에 띄지 않았지만 흐름을 좌우하는 결정적인 숨은 변수는',
-    reversed: '무심코 지나치기 쉬운 그림자이자 미리 점검해야 할 숨은 요인은',
-  },
-  optionA: {
-    upright: '첫 번째 선택지(A)로 나아갔을 때 펼쳐지는 주된 흐름은',
-    reversed: '첫 번째 선택지(A)를 택했을 때 마주하기 쉬운 고민과 변수는',
-  },
-  optionB: {
-    upright: '두 번째 선택지(B)로 나아갔을 때 열리는 주된 에너지는',
-    reversed: '두 번째 선택지(B)를 택했을 때 감안해야 할 리스크와 과제는',
-  },
-  yesno: {
-    upright: '당신의 질문에 대해 카드가 비추는 직접적인 방향성은',
-    reversed: '지금 바로 움직이기 전에 카드가 먼저 건네는 신중한 신호는',
-  },
-  morning: {
-    upright: '하루를 여는 오전 시간대에 감도는 첫 기운은',
-    reversed: '오전 시간대에 호흡을 고르며 조심스럽게 챙겨야 할 부분은',
-  },
-  afternoon: {
-    upright: '가장 활발하게 움직이는 오후 시간대의 핵심 전개는',
-    reversed: '오후 시간대에 페이스가 흔들리지 않도록 살필 변수는',
-  },
-  evening: {
-    upright: '하루를 마무리하는 저녁과 밤에 남게 될 여운은',
-    reversed: '저녁 시간대에 무리하지 않고 부드럽게 정리해야 할 기운은',
-  },
-  self: {
-    upright: '이 관계와 상황 속에서 현재 당신의 마음가짐과 위치는',
-    reversed: '현재 당신 스스로도 모르게 긴장하거나 망설이고 있는 지점은',
-  },
-  other: {
-    upright: '상대방이 지금 품고 있는 시선과 다가오는 온도는',
-    reversed: '상대방이 겉으로 쉽게 드러내지 못하거나 주저하고 있는 속사정은',
-  },
-  outcome: {
-    upright: '이 흐름이 모여 최종적으로 도달하게 될 결실의 모습은',
-    reversed: '최종 결과를 더 좋게 만들기 위해 끝까지 챙겨야 할 마지막 조건은',
-  },
+  overview: { upright: '지금 이 질문을 가장 선명하게 관통하는 중심 기운은', reversed: '지금 흐름에서 먼저 짚고 넘어가야 할 숨은 과제는' },
+  past: { upright: '지금 상황에 이르게 된 지나온 배경과 뿌리에는', reversed: '아직 완전히 정리되지 않고 남아 있는 과거의 여운에는' },
+  present: { upright: '현재 당신이 서 있는 자리와 가장 뚜렷한 흐름은', reversed: '지금 이 순간 흐름이 잠시 주춤하거나 조율이 필요한 지점은' },
+  future: { upright: '현재의 기운이 자연스럽게 이어지며 다가올 다음 장면은', reversed: '다가올 흐름에서 미리 대비하고 방향을 다듬어야 할 변수는' },
+  advice: { upright: '카드가 지금 당신에게 가장 다정하고 명쾌하게 건네는 해법은', reversed: '막힌 흐름을 풀기 위해 지금 내려놓거나 전환해야 할 태도는' },
+  obstacle: { upright: '진행 과정에서 미리 살피고 지혜롭게 넘어야 할 핵심 변수는', reversed: '겉으로 잘 보이지 않지만 속으로 피로나 브레이크가 되는 요소는' },
+  luck: { upright: '기분 좋은 행운과 돌파구를 열어줄 가장 빛나는 포인트는', reversed: '놓치기 쉽지만 시선을 조금만 바꾸면 행운으로 돌아설 단서는' },
+  surface: { upright: '겉으로 드러나는 태도와 의식적으로 보여지는 모습은', reversed: '겉으로 보이는 표정이나 말투 뒤에 살짝 어긋나 있는 부분은' },
+  inner: { upright: '쉽게 꺼내지 못하지만 마음 가장 깊은 곳에 자리한 진심은', reversed: '스스로도 인정하기 망설이거나 억누르고 있는 내면의 속마음은' },
+  hidden: { upright: '아직 눈에 띄지 않았지만 흐름을 좌우하는 결정적인 숨은 변수는', reversed: '무심코 지나치기 쉬운 그림자이자 미리 점검해야 할 숨은 요인은' },
+  optionA: { upright: '첫 번째 선택지(A)로 나아갔을 때 펼쳐지는 주된 흐름은', reversed: '첫 번째 선택지(A)를 택했을 때 마주하기 쉬운 고민과 변수는' },
+  optionB: { upright: '두 번째 선택지(B)로 나아갔을 때 열리는 주된 에너지는', reversed: '두 번째 선택지(B)를 택했을 때 감안해야 할 리스크와 과제는' },
+  yesno: { upright: '당신의 질문에 대해 카드가 비추는 직접적인 방향성은', reversed: '지금 바로 움직이기 전에 카드가 먼저 건네는 신중한 신호는' },
+  morning: { upright: '하루를 여는 오전 시간대에 감도는 첫 기운은', reversed: '오전 시간대에 호흡을 고르며 조심스럽게 챙겨야 할 부분은' },
+  afternoon: { upright: '가장 활발하게 움직이는 오후 시간대의 핵심 전개는', reversed: '오후 시간대에 페이스가 흔들리지 않도록 살필 변수는' },
+  evening: { upright: '하루를 마무리하는 저녁과 밤에 남게 될 여운은', reversed: '저녁 시간대에 무리하지 않고 부드럽게 정리해야 할 기운은' },
+  self: { upright: '이 관계와 상황 속에서 현재 당신의 마음가짐과 위치는', reversed: '현재 당신 스스로도 모르게 긴장하거나 망설이고 있는 지점은' },
+  other: { upright: '상대방이 지금 품고 있는 시선과 다가오는 온도는', reversed: '상대방이 겉으로 쉽게 드러내지 못하거나 주저하고 있는 속사정은' },
+  outcome: { upright: '이 흐름이 모여 최종적으로 도달하게 될 결실의 모습은', reversed: '최종 결과를 더 좋게 만들기 위해 끝까지 챙겨야 할 마지막 조건은' },
+  timing: { upright: '흐름이 움직이고 결정적 계기가 열리는 타이밍의 결은', reversed: '서두르기보다 시기를 한 템포 조율하며 기다려야 할 신호는' },
+  environment: { upright: '당신을 둘러싼 공간과 주변 환경이 전해주는 기운은', reversed: '현재 주변 환경이나 외부 분위기에서 살짝 정리할 요소는' },
+  foundation: { upright: '이 상황을 든든히 받치고 있는 가장 근본적인 토대는', reversed: '앞으로 나아가기 전에 먼저 단단히 보강해야 할 기초 기반은' },
+  healthState: { upright: '지금 내 몸과 생활 리듬이 보여주고 있는 컨디션 신호는', reversed: '무심코 지나쳤지만 몸이 휴식과 돌봄을 요청하는 피로 신호는' },
+  strategy: { upright: '원하는 결과를 가장 영리하게 끌어당길 핵심 전략은', reversed: '효율을 떨어뜨리는 기존 방식에서 과감히 바꿀 전략 포인트는' },
 }
 
-interface SpecialPairRule {
-  cards: [string, string]
-  title: string
-  body: string
-}
-
-const SPECIAL_PAIRS: SpecialPairRule[] = [
-  { cards: ['major-06', 'major-19'], title: '사랑과 태양의 축복 조합', body: '연인과 태양 카드가 함께 등장했습니다. 그림자가 걷히고 진심이 투명하게 통하며, 선택과 관계 모두에서 가장 환하고 기쁜 결실이 열리는 최상의 시너지입니다.' },
-  { cards: ['major-16', 'major-17'], title: '폭풍 뒤 별빛의 기적 조합', body: '탑의 충격 뒤에 별의 희망이 놓였습니다. 위태롭던 낡은 틀이 깨지는 순간은 놀랍더라도, 그 자리에 훨씬 맑고 진실한 치유와 새 희망이 쏟아져 들어오는 극적인 반전입니다.' },
-  { cards: ['major-13', 'major-00'], title: '완전한 끝과 순수한 새 출발', body: '죽음과 바보 카드가 만나 인생의 챕터가 깔끔하게 넘어갑니다. 수명을 다한 짐을 내려놓는 순간 완전히 새롭고 가벼운 모험이 시작됩니다.' },
-  { cards: ['major-10', 'major-01'], title: '운명과 실행력의 황금 교차점', body: '운명의 수레바퀴가 열어준 행운의 타이밍에 마법사의 탁월한 실행력이 더해졌습니다. 기회가 왔을 때 당신의 손으로 직접 멋진 현실을 창조할 완벽한 순간입니다.' },
-  { cards: ['major-02', 'major-18'], title: '깊은 직관과 무의식의 이중 거울', body: '여사제와 달 카드가 함께 비추고 있습니다. 겉으로 보이는 사실 너머 숨겨진 진실이 있으니 서둘러 판단하지 말고 첫 직감과 내면의 신호를 고요히 신뢰하세요.' },
-  { cards: ['major-03', 'pentacles-01'], title: '풍요와 황금 씨앗의 번영 조합', body: '여황제의 풍요로움과 펜타클 에이스의 현실적 기회가 만났습니다. 재물, 일, 사랑 모두에서 풍성하고 실질적인 결실이 자라나는 축복의 신호입니다.' },
-  { cards: ['major-07', 'wands-01'], title: '거침없는 점화와 돌파의 에너지', body: '전차의 추진력과 완드 에이스의 뜨거운 불꽃이 결합했습니다. 지금 고민 중인 일은 망설일수록 아까운 타이밍이며, 힘차게 첫 발을 내디디면 단숨에 탄력이 붙습니다.' },
-  { cards: ['major-19', 'major-21'], title: '완벽한 완성과 환희의 정점', body: '태양과 세계 카드가 함께 떴습니다. 타로에서 가장 빛나는 성취와 완성의 결합으로, 오랜 노력이 모두의 축복 속에 찬란하게 매듭지어집니다.' },
-  { cards: ['major-15', 'major-06'], title: '강렬한 끌림과 진심의 시험대', body: '악마와 연인 카드가 나란히 놓였습니다. 눈을 뗄 수 없는 강렬한 매력과 유혹이 흐르지만, 집착이 아닌 존중과 자유로운 진심을 선택할 때 진짜 사랑으로 승화됩니다.' },
-  { cards: ['major-09', 'major-17'], title: '고요한 성찰 끝에 찾아온 별빛', body: '은둔자의 등불과 별의 희망이 만났습니다. 혼자 깊게 고민하고 버텨온 시간이 결코 헛되지 않았으며, 이제 그 깨달음이 맑은 희망의 빛으로 이어집니다.' },
-  { cards: ['major-04', 'major-03'], title: '황제와 여황제의 완벽한 조화', body: '단단한 구조와 따뜻한 풍요가 완벽한 균형을 이룹니다. 이성과 감성, 안정과 매력이 조화를 이루어 관계든 일이든 가장 든든한 기반이 세워집니다.' },
-  { cards: ['major-08', 'major-14'], title: '부드러운 인내와 깊은 치유의 합주', body: '힘과 절제 카드가 함께 마음을 감쌉니다. 서두르지 않는 따뜻한 인내와 균형 감각이 어려운 상황까지 놀랍도록 부드럽게 풀어냅니다.' },
-  { cards: ['cups-01', 'cups-02'], title: '마음이 넘쳐 서로에게 닿는 사랑', body: '컵 에이스의 순수한 설렘이 컵 2의 쌍방 교감으로 이어집니다. 혼자만의 감정이 아니라 서로의 진심이 아름답게 화답하는 로맨틱한 조합입니다.' },
-  { cards: ['cups-09', 'cups-10'], title: '소원 성취와 완전한 행복의 이중주', body: '바라던 개인적 만족이 소중한 사람들과 함께 나누는 깊은 평화로 확장됩니다. 마음이 더없이 충만해지는 축복 같은 흐름입니다.' },
-  { cards: ['pentacles-09', 'pentacles-10'], title: '자립적 품격과 오래가는 번영', body: '스스로 일군 우아한 여유가 오래 지속되는 탄탄한 기반으로 이어집니다. 재물과 커리어에서 더할 나위 없이 든든한 성취 조합입니다.' },
-  { cards: ['wands-06', 'major-19'], title: '박수갈채와 눈부신 승리', body: '완드 6의 공개적 인정과 태양의 찬란함이 겹쳤습니다. 시험, 승진, 발표, 사랑 어느 영역이든 주인공처럼 빛나는 승리를 거머쥐게 됩니다.' },
-  { cards: ['swords-01', 'major-11'], title: '명쾌한 진실과 공정한 판결', body: '소드 에이스의 예리한 통찰과 정의의 공정함이 결합했습니다. 애매하던 문제가 투명하게 정리되며 정직하고 합리적인 쪽이 확실한 승리를 얻습니다.' },
-  { cards: ['swords-09', 'major-17'], title: '불안한 밤을 녹이는 희망의 별', body: '소드 9의 깊은 걱정을 별 카드가 다정히 감싸 안습니다. 지금 당신을 괴롭히는 불안은 곧 걷히고, 생각보다 훨씬 맑고 희망적인 결말이 기다립니다.' },
-  { cards: ['major-00', 'major-01'], title: '순수한 용기와 창조력의 폭발', body: '바보의 대담한 첫걸음에 마법사의 탁월한 실현력이 더해졌습니다. 새로운 일을 시작하거나 창업·이직·고백처럼 판을 새로 짤 때 최고의 조합입니다.' },
-  { cards: ['major-02', 'major-09'], title: '침묵 속에서 깨어나는 깊은 통찰', body: '여사제와 은둔자가 함께 나타나 소란을 멈추고 내면의 목소리를 들으라 말합니다. 남의 조언보다 혼자 차분히 정리할 때 가장 정확한 답이 보입니다.' },
-  { cards: ['major-06', 'cups-02'], title: '운명적 소울메이트와 진심의 결합', body: '연인과 컵 2가 나란히 놓인 최고의 로맨스 시그널입니다. 서로를 향한 진심이 깊게 공명하며 연애·결혼·핵심 파트너십 모두에 축복이 깃듭니다.' },
-  { cards: ['major-07', 'wands-08'], title: '예상보다 훨씬 빠른 급전개', body: '전차와 완드 8이 결합해 정체기가 단숨에 끝납니다. 기다리던 연락, 합격 통보, 계약, 관계 진전이 놀라운 속도로 몰려옵니다.' },
-  { cards: ['major-16', 'major-13'], title: '완전한 해체와 근본적 재탄생', body: '탑과 죽음이 함께 등장한 강력한 대변혁의 신호입니다. 낡은 패턴을 미련 없이 완전히 갈아엎을 때 비로소 전혀 다른 차원의 새 삶이 열립니다.' },
-  { cards: ['major-15', 'swords-08'], title: '스스로 묶은 불안의 사슬 자각', body: '악마와 소드 8이 겹쳐 보이지 않는 집착과 두려움이 움직임을 막고 있음을 비춥니다. 외부의 적이 아니라 내 안의 두려움만 내려놓으면 바로 해방됩니다.' },
-  { cards: ['major-17', 'major-19'], title: '어둠을 완전히 걷어내는 별과 태양', body: '별의 치유와 태양의 환희가 만났습니다. 길었던 기다림과 상처가 완전히 보상받으며, 원하는 꿈이 밝고 당당하게 현실로 빛납니다.' },
-  { cards: ['major-18', 'swords-09'], title: '안개 속 과도한 상상 경계', body: '달과 소드 9가 함께 나와 실제보다 걱정이 훨씬 크게 부풀어 있음을 알려줍니다. 밤의 추측을 멈추고 확인 가능한 사실만 차분히 보세요.' },
-  { cards: ['major-20', 'cups-06'], title: '그리운 인연의 재회와 부활', body: '심판과 컵 6이 만나 오래전 인연이나 놓쳤던 기회가 다시 문을 두드리는 강력한 재회·복귀 조합입니다. 과거의 매듭이 따뜻하게 풀립니다.' },
-  { cards: ['pentacles-01', 'pentacles-10'], title: '황금 씨앗이 대부로 자라는 재물운', body: '펜타클 에이스의 시작이 펜타클 10의 완성으로 이어집니다. 지금 시작하는 일·저축·투자가 오래도록 든든한 자산 기반이 됩니다.' },
-  { cards: ['major-11', 'swords-14'], title: '냉철한 지성과 완벽한 공정성', body: '정의와 소드 왕이 결합해 감정을 배제한 최상의 전략적 판단을 돕습니다. 계약, 시험, 법적·공식 절차에서 명쾌하고 유리한 결과를 얻습니다.' },
-  { cards: ['major-12', 'major-09'], title: '멈춤 속에서 얻는 깨달음의 시간', body: '매달린 사람과 은둔자가 함께 나왔습니다. 억지로 결과를 밀어붙일수록 꼬이니, 잠시 한 발 물러나 관점을 바꾸면 의외의 출구가 보입니다.' },
-  { cards: ['major-14', 'cups-13'], title: '따뜻한 공감과 깊은 정서 치유', body: '절제와 컵 여왕이 만나 지친 마음을 가장 부드럽게 어루만집니다. 관계의 갈등은 따뜻한 대화로 녹아내리고 내면의 평화가 회복됩니다.' },
-  { cards: ['major-21', 'major-10'], title: '운명의 완성 · 다음 챕터로의 도약', body: '세계와 운명의 수레바퀴가 맞물리며 한 주기의 성공적 완성 뒤에 곧바로 더 큰 행운의 새 무대가 열립니다.' },
-  { cards: ['major-05', 'pentacles-03'], title: '정석 배움과 전문가의 인정', body: '교황과 펜타클 3이 만나 성실한 배움과 협업, 자격증·시험·전문 기술 분야에서 높은 신뢰와 인정을 거두는 탄탄한 조합입니다.' },
-  { cards: ['major-08', 'wands-09'], title: '끝까지 버텨 승리하는 강인한 저력', body: '힘과 완드 9가 겹쳤습니다. 마지막 고비가 살짝 버겁게 느껴져도 당신 안에 이미 끝까지 완주할 충분한 저력이 있어 결국 승리합니다.' },
-  { cards: ['cups-03', 'wands-04'], title: '모두가 함께 웃는 축하와 축제', body: '컵 3과 완드 4가 만나 기쁜 모임, 합격·승진·기념일 축하, 따뜻한 소속감과 화합이 가득한 행복한 순간을 예고합니다.' },
-  { cards: ['swords-03', 'swords-10'], title: '아픈 장의 완전한 종결', body: '소드 3과 소드 10이 만나 오래 마음을 찔렀던 아픔에 드디어 마침표가 찍힙니다. 가장 힘든 고비는 끝났으며 이제 오직 회복만 남았습니다.' },
-  { cards: ['pentacles-08', 'pentacles-09'], title: '묵묵한 성실이 빚은 우아한 자립', body: '펜타클 8의 정성스러운 실력이 펜타클 9의 품격 있는 풍요로 보상받습니다. 지금 갈고닦는 실력이 확실한 경제적 여유를 가져다줍니다.' },
-  { cards: ['wands-01', 'pentacles-01'], title: '열정과 현실 기회가 동시에 열림', body: '완드 에이스의 뜨거운 영감과 펜타클 에이스의 실질적 보상이 한꺼번에 찾아옵니다. 가슴 뛰는 일이 곧 돈과 성과로 연결되는 최고의 출발입니다.' },
-  { cards: ['cups-01', 'wands-01'], title: '사랑과 열정이 한꺼번에 점화됨', body: '컵 에이스와 완드 에이스가 만나 순수한 설렘과 강렬한 끌림이 동시에 타오릅니다. 새로운 로맨스나 창작 프로젝트가 눈부시게 시작됩니다.' },
-  { cards: ['swords-01', 'wands-01'], title: '날카로운 아이디어의 즉각 실현', body: '소드 에이스의 명쾌한 기획에 완드 에이스의 추진력이 붙었습니다. 머릿속 구상이 번개처럼 빠르게 현실의 성과로 구현됩니다.' },
-  { cards: ['cups-04', 'cups-08'], title: '권태를 딛고 진정한 의미를 찾아 떠남', body: '컵 4의 무료함이 컵 8의 성숙한 결단으로 이어집니다. 더 이상 마음을 채우지 못하는 익숙함에 안주하지 않고 더 깊은 행복을 향해 나아갈 때입니다.' },
-  { cards: ['pentacles-05', 'pentacles-06'], title: '어려움 속에서 찾아오는 귀인의 손길', body: '펜타클 5의 고된 시기에 펜타클 6의 따뜻한 도움과 순환이 나타났습니다. 혼자 버티지 말고 도움을 받아들이면 빠르게 안정을 되찾습니다.' },
-  { cards: ['swords-06', 'major-17'], title: '거친 파도를 건너 희망의 항구로', body: '소드 6의 잔잔한 이동 끝에 별의 희망이 기다립니다. 힘들었던 환경을 떠나 새 곳으로 옮겨갈수록 마음이 맑아지고 회복됩니다.' },
-  { cards: ['wands-13', 'wands-14'], title: '뜨거운 카리스마와 최고의 파워 커플', body: '완드 여왕과 완드 왕이 나란히 놓였습니다. 서로를 빛내는 당당하고 열정적인 파트너십, 혹은 강력한 리더십과 매력의 조화를 뜻합니다.' },
-  { cards: ['cups-13', 'cups-14'], title: '깊은 공감과 성숙한 사랑의 완성', body: '컵 여왕과 컵 왕이 만나 서로의 마음을 가장 깊이 이해하고 지켜주는 이상적인 정서적 결합을 이룹니다.' },
-  { cards: ['pentacles-13', 'pentacles-14'], title: '풍요와 신뢰가 완성된 황금 파트너십', body: '펜타클 여왕과 펜타클 왕이 함께 나왔습니다. 현실 감각과 따뜻한 안정감이 완벽히 어우러져 가정·사업·재물 모두 크게 번영합니다.' },
-]
-
-// Traditional Golden Dawn Elemental Dignities
 const ELEMENT_DIGNITY_MATRIX: Record<string, { relation: string; title: string; body: string }> = {
   'fire+fire': { relation: '동원소 증폭', title: '불 × 불 · 멈추지 않는 열정과 추진력', body: '행동력과 의지가 매우 강하게 증폭되어 있습니다. 정체된 상황을 단숨에 돌파하는 힘이 탁월하지만, 성급함으로 과열되지 않게 호흡만 조절하면 압도적 성과를 냅니다.' },
   'water+water': { relation: '동원소 증폭', title: '물 × 물 · 깊고 섬세한 감정의 공명', body: '감수성과 직관, 정서적 유대가 매우 짙게 흐릅니다. 차가운 계산보다 진심과 공감의 언어가 훨씬 크게 작용하며, 속마음을 솔직히 나눌수록 깊은 치유와 연결이 일어납니다.' },
@@ -264,14 +176,25 @@ const MISSING_ELEMENT_TIPS: Record<ElementType, string> = {
   spirit: '운명적 관점보다 지금 일상의 주체적 선택이 중요한 시기입니다.',
 }
 
+const PLANET_THEMES: Array<{ key: string; label: string; trait: string }> = [
+  { key: '태양', label: '태양 (활력·성공)', trait: '숨김없는 진실과 당당한 자신감이 흐름을 환하게 밝히는 시기입니다.' },
+  { key: '달', label: '달 (직관·감수성)', trait: '겉으로 드러난 말보다 내면의 감정선과 직관이 훨씬 정확하게 작동합니다.' },
+  { key: '금성', label: '금성 (사랑·풍요)', trait: '사랑, 미적 감각, 관계의 조화와 경제적 풍요가 자연스럽게 끌어당겨집니다.' },
+  { key: '화성', label: '화성 (추진·돌파)', trait: '과감한 결단과 행동력이 정체된 판을 시원하게 흔들어 돌파합니다.' },
+  { key: '수성', label: '수성 (소통·지성)', trait: '대화, 정보력, 계약, 학습과 빠른 판단력이 핵심 열쇠가 됩니다.' },
+  { key: '목성', label: '목성 (확장·행운)', trait: '시야를 넓히고 긍정적으로 도전할수록 운의 그릇이 크게 확장됩니다.' },
+  { key: '토성', label: '토성 (기반·책임)', trait: '시간을 들여 단단히 쌓아 올린 성실함과 원칙이 결국 가장 오래 남습니다.' },
+  { key: '천왕성', label: '천왕성 (혁신·전환)', trait: '예상 밖의 신선한 변화와 기존 틀을 깨는 깨달음이 길을 엽니다.' },
+  { key: '해왕성', label: '해왕성 (영감·치유)', trait: '예술적 영감과 깊은 공감, 그리고 마음을 어루만지는 치유의 기운이 흐릅니다.' },
+  { key: '명왕성', label: '명왕성 (재탄생·각성)', trait: '오래된 껍질을 벗고 한 차원 높은 새 국면으로 완전히 탈바꿈하는 힘입니다.' },
+]
+
 function hasBatchim(text: string): boolean {
   const trimmed = text.trim()
   if (!trimmed) return false
   const last = trimmed[trimmed.length - 1]
   const code = last.charCodeAt(0)
-  if (code >= 0xac00 && code <= 0xd7a3) {
-    return (code - 0xac00) % 28 !== 0
-  }
+  if (code >= 0xac00 && code <= 0xd7a3) return (code - 0xac00) % 28 !== 0
   return /[013678]$/.test(trimmed)
 }
 
@@ -281,16 +204,11 @@ function josa(text: string, withBatchim: string, withoutBatchim: string): string
 
 function verdictToScore(verdict: YesNoVerdict): number {
   switch (verdict) {
-    case 'strong_yes':
-      return 92
-    case 'soft_yes':
-      return 74
-    case 'neutral':
-      return 52
-    case 'soft_no':
-      return 32
-    case 'strong_no':
-      return 16
+    case 'strong_yes': return 92
+    case 'soft_yes': return 74
+    case 'neutral': return 52
+    case 'soft_no': return 32
+    case 'strong_no': return 16
   }
 }
 
@@ -359,6 +277,43 @@ function buildOptionComparison(drawnCards: DrawnCard[]): OptionComparisonSummary
   }
 }
 
+function buildAstrologyInsight(drawnCards: DrawnCard[]): AstrologyInsight {
+  const matched: Array<{ label: string; trait: string }> = []
+  const seen = new Set<string>()
+  for (const d of drawnCards) {
+    for (const p of PLANET_THEMES) {
+      if (d.card.astrology.includes(p.key) && !seen.has(p.key)) {
+        seen.add(p.key)
+        matched.push({ label: p.label, trait: p.trait })
+      }
+    }
+  }
+
+  if (matched.length === 0) {
+    const primary = drawnCards[drawnCards.length - 1].card
+    const elMeta = ELEMENT_META[primary.element]
+    return {
+      planets: [primary.astrology],
+      title: `${primary.astrology} · ${elMeta.trait}`,
+      body: `이번 스프레드에는 '${primary.astrology}'의 별빛 기운이 중심을 잡고 있습니다. ${elMeta.trait}의 감각을 살려 움직일 때 가장 자연스럽게 운이 열립니다.`,
+    }
+  }
+
+  if (matched.length === 1) {
+    return {
+      planets: [matched[0].label],
+      title: `${matched[0].label}의 점성학 기운`,
+      body: matched[0].trait,
+    }
+  }
+
+  return {
+    planets: matched.slice(0, 3).map((m) => m.label),
+    title: `${matched[0].label.split(' ')[0]} × ${matched[1].label.split(' ')[0]} 행성 공명`,
+    body: `${matched[0].trait} 여기에 ${matched[1].trait}`,
+  }
+}
+
 function buildTimingForecast(drawnCards: DrawnCard[], dominantElement: ElementType): TimingForecast {
   const reversedCount = drawnCards.filter((d) => d.isReversed).length
   const majorCount = drawnCards.filter((d) => d.card.arcana === 'major').length
@@ -374,29 +329,13 @@ function buildTimingForecast(drawnCards: DrawnCard[], dominantElement: ElementTy
 
   switch (dominantElement) {
     case 'fire':
-      return {
-        windowLabel: hasSlow ? '2~4주 내 (속도 조절 후 전개)' : '수일 ~ 2주 이내 (빠른 전개)',
-        paceLabel: hasSlow ? '다소 지연된 점화' : '매우 빠름 · 즉각적',
-        detail: '불(완드)의 기운이 중심이라 변화가 매우 빠르게 찾아옵니다. 망설이기보다 기회가 보일 때 민첩하게 움직일수록 타이밍을 잡기 좋습니다.',
-      }
+      return { windowLabel: hasSlow ? '2~4주 내 (속도 조절 후 전개)' : '수일 ~ 2주 이내 (빠른 전개)', paceLabel: hasSlow ? '다소 지연된 점화' : '매우 빠름 · 즉각적', detail: '불(완드)의 기운이 중심이라 변화가 매우 빠르게 찾아옵니다. 망설이기보다 기회가 보일 때 민첩하게 움직일수록 타이밍을 잡기 좋습니다.' }
     case 'air':
-      return {
-        windowLabel: hasSlow ? '3~6주 내 (정보 정리 후 결론)' : '1~4주 이내 (결단 직후 급진전)',
-        paceLabel: hasSlow ? '검토 후 진행' : '빠르고 명쾌함',
-        detail: '공기(소드)의 기운이 강해 결정이나 대화가 오가는 순간 빠르게 판이 정리됩니다. 명확한 소통이 시기를 앞당기는 열쇠입니다.',
-      }
+      return { windowLabel: hasSlow ? '3~6주 내 (정보 정리 후 결론)' : '1~4주 이내 (결단 직후 급진전)', paceLabel: hasSlow ? '검토 후 진행' : '빠르고 명쾌함', detail: '공기(소드)의 기운이 강해 결정이나 대화가 오가는 순간 빠르게 판이 정리됩니다. 명확한 소통이 시기를 앞당기는 열쇠입니다.' }
     case 'water':
-      return {
-        windowLabel: hasSlow ? '1~3개월 내 (감정 숙성 필요)' : '2주 ~ 한 계절(1~2개월)',
-        paceLabel: hasSlow ? '천천히 스며듦' : '부드러운 숙성',
-        detail: '물(컵)의 흐름은 억지로 재촉할수록 멀어지고, 마음이 자연스럽게 무르익을 때 깊어집니다. 따뜻한 교감과 여유 속에서 좋은 소식이 닿습니다.',
-      }
+      return { windowLabel: hasSlow ? '1~3개월 내 (감정 숙성 필요)' : '2주 ~ 한 계절(1~2개월)', paceLabel: hasSlow ? '천천히 스며듦' : '부드러운 숙성', detail: '물(컵)의 흐름은 억지로 재촉할수록 멀어지고, 마음이 자연스럽게 무르익을 때 깊어집니다. 따뜻한 교감과 여유 속에서 좋은 소식이 닿습니다.' }
     default:
-      return {
-        windowLabel: hasSlow ? '3~6개월 이상 (기반 보강 후 결실)' : '1~3개월 이상 (탄탄한 축적)',
-        paceLabel: hasSlow ? '차분한 장기전' : '묵직하고 확실함',
-        detail: '흙(펜타클)의 기운은 당장 하루아침에 바뀌기보다 성실한 축적이 쌓여 확실하고 오래가는 결실로 돌아오는 리듬입니다.',
-      }
+      return { windowLabel: hasSlow ? '3~6개월 이상 (기반 보강 후 결실)' : '1~3개월 이상 (탄탄한 축적)', paceLabel: hasSlow ? '차분한 장기전' : '묵직하고 확실함', detail: '흙(펜타클)의 기운은 당장 하루아침에 바뀌기보다 성실한 축적이 쌓여 확실하고 오래가는 결실로 돌아오는 리듬입니다.' }
   }
 }
 
@@ -408,7 +347,6 @@ function detectCourtAndNumerologySynergies(drawnCards: DrawnCard[]): SynergyInsi
   const courts = minors.filter((d) => d.card.number >= 11)
   const aces = minors.filter((d) => d.card.number === 1)
 
-  // Court Card Rank Specific Patterns
   if (courts.length >= 2) {
     const rankCounts = new Map<number, number>()
     for (const c of courts) rankCounts.set(c.card.number, (rankCounts.get(c.card.number) ?? 0) + 1)
@@ -426,7 +364,6 @@ function detectCourtAndNumerologySynergies(drawnCards: DrawnCard[]): SynergyInsi
     }
   }
 
-  // Aces / Repeated numbers
   if (aces.length >= 2) {
     results.push({ tag: '수비학 공명', title: '에이스(Ace) 다중 출현 · 강력한 새 시작의 물결', body: '새로운 시작을 뜻하는 에이스 카드가 여러 장 등장했습니다. 정체기를 완전히 지나 신선한 출발선 앞에 서 있으며, 씨앗을 심는 대로 빠르게 자라납니다.' })
   } else {
@@ -455,21 +392,17 @@ function detectCourtAndNumerologySynergies(drawnCards: DrawnCard[]): SynergyInsi
     }
   }
 
-  // Numerical Progression Arc (Ascending / Descending across 3 cards)
+  // Numerical Arcs across 3 cards (Ascending, Descending, Peak, Valley)
   if (drawnCards.length === 3) {
-    const nums = drawnCards.map((d) => (d.card.arcana === 'major' ? d.card.number : d.card.number))
+    const nums = drawnCards.map((d) => d.card.number)
     if (nums[0] < nums[1] && nums[1] < nums[2]) {
-      results.push({
-        tag: '숫자 흐름 아크',
-        title: `숫자 상승 전개 (${nums[0]} → ${nums[1]} → ${nums[2]}) · 점진적 성장과 성숙`,
-        body: '카드 숫자가 차례대로 커지는 상승 구조입니다. 시간이 흐를수록 상황의 규모와 완성도가 커지며, 초반보다 후반으로 갈수록 더 뚜렷한 결실을 맺게 됩니다.',
-      })
+      results.push({ tag: '숫자 흐름 아크', title: `상승 전개 (${nums[0]} → ${nums[1]} → ${nums[2]}) · 점진적 성장과 성숙`, body: '카드 숫자가 차례대로 커지는 상승 구조입니다. 시간이 흐를수록 상황의 규모와 완성도가 커지며, 후반으로 갈수록 더 뚜렷한 결실을 맺게 됩니다.' })
     } else if (nums[0] > nums[1] && nums[1] > nums[2]) {
-      results.push({
-        tag: '숫자 흐름 아크',
-        title: `숫자 정리 전개 (${nums[0]} → ${nums[1]} → ${nums[2]}) · 본질로의 회귀와 단순화`,
-        body: '카드 숫자가 점차 작아지는 정리 구조입니다. 복잡하게 얽혀 있던 부담을 덜어내고 가장 단순하고 순수한 본질로 돌아갈 때 오히려 해답이 선명해집니다.',
-      })
+      results.push({ tag: '숫자 흐름 아크', title: `정리 전개 (${nums[0]} → ${nums[1]} → ${nums[2]}) · 본질로의 회귀와 단순화`, body: '카드 숫자가 점차 작아지는 정리 구조입니다. 복잡하게 얽혀 있던 부담을 덜어내고 가장 단순하고 순수한 본질로 돌아갈 때 해답이 선명해집니다.' })
+    } else if (nums[1] > nums[0] && nums[1] > nums[2]) {
+      results.push({ tag: '숫자 흐름 아크', title: `정점 후 안정 (${nums[0]} → ${nums[1]} → ${nums[2]}) · 클라이맥스 통과`, body: '중간 단계에서 에너지와 사건이 정점을 찍은 뒤, 마지막 단계에서 차분히 정리되고 안정화되는 완만한 아치형 흐름입니다.' })
+    } else if (nums[1] < nums[0] && nums[1] < nums[2]) {
+      results.push({ tag: '숫자 흐름 아크', title: `저점 통과 반등 (${nums[0]} → ${nums[1]} → ${nums[2]}) · V자 회복 곡선`, body: '중간에 잠시 호흡을 고르거나 낮아지는 구간을 지나, 마지막에 다시 힘차게 반등하여 더 높은 성취로 올라서는 회복 곡선입니다.' })
     }
   }
 
@@ -480,7 +413,17 @@ function buildSynergies(drawnCards: DrawnCard[]): SynergyInsight[] {
   const insights: SynergyInsight[] = []
   const ids = new Set(drawnCards.map((d) => d.card.id))
 
-  // 1. Iconic Special Pairings (match up to 2 pairs in 3-card spreads!)
+  // 0. Iconic 3-Card Triads (highest rarity!)
+  if (drawnCards.length === 3) {
+    for (const triad of SPECIAL_TRIADS) {
+      if (ids.has(triad.cards[0]) && ids.has(triad.cards[1]) && ids.has(triad.cards[2])) {
+        insights.push({ tag: '희귀 3카드 대조합', title: triad.title, body: triad.body })
+        break
+      }
+    }
+  }
+
+  // 1. Iconic 2-Card Special Pairings (100 curated combos, up to 2 matches)
   let matchedPairs = 0
   for (const rule of SPECIAL_PAIRS) {
     if (ids.has(rule.cards[0]) && ids.has(rule.cards[1])) {
@@ -516,7 +459,7 @@ function buildSynergies(drawnCards: DrawnCard[]): SynergyInsight[] {
     }
   }
 
-  // 3. Orientation Flow Pattern (all 14 cases across 1, 2, 3 cards)
+  // 3. Orientation Flow Pattern (all 14 cases)
   const orientKey = drawnCards.map((d) => (d.isReversed ? 'R' : 'U')).join('')
   if (drawnCards.length === 1 && ORIENTATION_FLOW_1[orientKey]) {
     insights.push({ tag: '정·역방향 흐름', ...ORIENTATION_FLOW_1[orientKey] })
@@ -526,7 +469,7 @@ function buildSynergies(drawnCards: DrawnCard[]): SynergyInsight[] {
     insights.push({ tag: '정·역방향 흐름', ...ORIENTATION_FLOW_3[orientKey] })
   }
 
-  // 4. Elemental Dignity (Golden Dawn Traditional Rules)
+  // 4. Elemental Dignity
   if (drawnCards.length >= 2) {
     const elements = drawnCards.map((d) => d.card.element)
     const unique = Array.from(new Set(elements))
@@ -548,37 +491,60 @@ function buildSynergies(drawnCards: DrawnCard[]): SynergyInsight[] {
     }
   }
 
-  // 5. Court Cards & Numerology Progression
+  // 5. Court Cards & Numerology
   insights.push(...detectCourtAndNumerologySynergies(drawnCards))
 
   return insights
 }
 
-function getDominantAndMissingElements(drawnCards: DrawnCard[]): {
+function computeElementBalance(
+  drawnCards: DrawnCard[],
+  shadowCard?: { card: TarotCard; isReversed: boolean }
+): {
   dominant: ElementType
   missing: ElementType[]
+  balance: ElementBalanceItem[]
 } {
-  const counts = new Map<ElementType, number>()
-  for (const d of drawnCards) {
-    counts.set(d.card.element, (counts.get(d.card.element) ?? 0) + 1)
+  const allCards = shadowCard ? [...drawnCards.map((d) => d.card), shadowCard.card] : drawnCards.map((d) => d.card)
+  const counts: Record<Exclude<ElementType, 'spirit'>, number> = { fire: 0, water: 0, air: 0, earth: 0 }
+  const drawnOnlyCounts: Record<Exclude<ElementType, 'spirit'>, number> = { fire: 0, water: 0, air: 0, earth: 0 }
+
+  for (const c of allCards) {
+    if (c.element !== 'spirit') counts[c.element]++
   }
+  for (const d of drawnCards) {
+    if (d.card.element !== 'spirit') drawnOnlyCounts[d.card.element]++
+  }
+
   let best: ElementType = drawnCards[0].card.element
-  let max = 0
-  for (const [el, c] of counts.entries()) {
-    if (c > max) {
-      max = c
+  let max = -1
+  for (const el of ['fire', 'water', 'air', 'earth'] as const) {
+    if (drawnOnlyCounts[el] > max) {
+      max = drawnOnlyCounts[el]
       best = el
     }
   }
-  const allFour: ElementType[] = ['fire', 'water', 'air', 'earth']
-  const missing = allFour.filter((el) => !counts.has(el))
-  return { dominant: best, missing }
+
+  const total = allCards.length || 1
+  const balance: ElementBalanceItem[] = (['fire', 'water', 'air', 'earth'] as const).map((el) => ({
+    element: el,
+    label: ELEMENT_META[el].labelKo.split(' ')[0],
+    symbol: ELEMENT_META[el].symbol,
+    color: ELEMENT_META[el].color,
+    count: counts[el],
+    pct: Math.round((counts[el] / total) * 100),
+  }))
+
+  const missing = (['fire', 'water', 'air', 'earth'] as const).filter((el) => drawnOnlyCounts[el] === 0)
+  return { dominant: best, missing, balance }
 }
 
+const DIRECTIONS = ['동쪽 (새 출발)', '남쪽 (열정·활기)', '서쪽 (치유·감성)', '북쪽 (안정·집중)', '남동쪽 (풍요·인연)', '북서쪽 (지혜·결단)']
+
 function getCombinationCountLabel(cardCount: 1 | 2 | 3): string {
-  if (cardCount === 1) return '78장 × 정·역방향 = 156가지 경우의 수 + 숨은 바닥 카드'
-  if (cardCount === 2) return '78장 × 77장 × 정·역조합 = 24,024가지 경우의 수 + 숨은 바닥 카드'
-  return '78장 × 77장 × 76장 × 정·역조합 = 3,651,648가지 경우의 수 + 숨은 바닥 카드'
+  if (cardCount === 1) return '24,024가지 경우의 수 (1카드 + 숨은 바닥 카드)'
+  if (cardCount === 2) return '3,651,648가지 경우의 수 (2카드 + 숨은 바닥 카드)'
+  return '547,747,200가지 경우의 수 (3카드 + 숨은 바닥 카드)'
 }
 
 export function generateFullReading(
@@ -593,6 +559,7 @@ export function generateFullReading(
     const roleTemplate = ROLE_LEAD_TEMPLATES[item.slot.role]
     const leadPrefix = item.isReversed ? roleTemplate.reversed : roleTemplate.upright
     const orientLabel = item.isReversed ? '역방향' : '정방향'
+    const catText = data.categories[categoryId] ?? data.categories.daily
 
     return {
       slotIndex: item.slot.index,
@@ -603,7 +570,7 @@ export function generateFullReading(
       isReversed: item.isReversed,
       headline: data.summary,
       roleLead: `${leadPrefix} '${item.card.nameKo} (${orientLabel})'의 에너지로 나타났습니다.`,
-      categoryInsight: data.categories[categoryId],
+      categoryInsight: catText,
       essence: data.essence,
       advice: data.advice,
       keywords: data.keywords,
@@ -615,11 +582,12 @@ export function generateFullReading(
     positionReadings.reduce((sum, p) => sum + p.energyScore, 0) / positionReadings.length
   )
 
-  const { dominant: dominantElement, missing: missingElements } =
-    getDominantAndMissingElements(drawnCards)
+  const { dominant: dominantElement, missing: missingElements, balance: elementBalance } =
+    computeElementBalance(drawnCards, shadowCard)
   const primaryMissing = missingElements[0] ?? 'earth'
   const missingElementAdvice = MISSING_ELEMENT_TIPS[primaryMissing]
 
+  const astrologyInsight = buildAstrologyInsight(drawnCards)
   const timingForecast = buildTimingForecast(drawnCards, dominantElement)
   const synergies = buildSynergies(drawnCards)
   const yesNoSummary = question.isYesNo ? buildYesNoSummary(drawnCards) : undefined
@@ -662,23 +630,23 @@ export function generateFullReading(
 
   const shadowCardInsight: ShadowCardInsight | undefined = shadowCard
     ? (() => {
-        const sData = shadowCard.isReversed
-          ? shadowCard.card.reversed
-          : shadowCard.card.upright
+        const sData = shadowCard.isReversed ? shadowCard.card.reversed : shadowCard.card.upright
+        const sCatText = sData.categories[categoryId] ?? sData.categories.daily
         return {
           card: shadowCard.card,
           isReversed: shadowCard.isReversed,
           headline: `${shadowCard.card.nameKo} (${shadowCard.isReversed ? '역방향' : '정방향'}) · ${sData.keywords[0]}`,
-          message: `덱 가장 바닥에 숨어 있던 카드입니다. 겉으로 드러나진 않았지만 이번 고민의 무의식적 배경에는 '${sData.summary}' ${sData.categories[categoryId]}`,
+          message: `덱 가장 바닥에 숨어 있던 카드입니다. 겉으로 드러나진 않았지만 이번 고민의 무의식적 배경에는 '${sData.summary}' ${sCatText}`,
         }
       })()
     : undefined
 
-  // Concrete Do / Don't derived from highest-energy vs lowest-energy card
   const sortedByScore = [...positionReadings].sort((a, b) => b.energyScore - a.energyScore)
   const bestCard = sortedByScore[0]
   const cautionCard = sortedByScore[sortedByScore.length - 1]
-  const doGuide = `${bestCard.cardNameKo}의 강점인 '${bestCard.keywords[0]}'을 살려 움직이세요. ${bestCard.advice}`
+  const doGuide = bestCard.isReversed
+    ? `${bestCard.cardNameKo}(역방향)이 알려주는 내면 점검에 집중하세요. ${bestCard.advice}`
+    : `${bestCard.cardNameKo}의 강점인 '${bestCard.keywords[0]}'${josa(bestCard.keywords[0], '을', '를')} 살려 움직이세요. ${bestCard.advice}`
   const dontGuide =
     cautionCard.isReversed || cautionCard.energyScore < 55
       ? `'${cautionCard.keywords[0]}'에 흔들려 성급히 반응하는 태도를 피하세요. ${cautionCard.advice}`
@@ -691,6 +659,10 @@ export function generateFullReading(
     actionSteps.push(`[균형 보완] ${missingElementAdvice}`)
   }
 
+  const numSeed = drawnCards.reduce((sum, d) => sum + d.card.number + (d.isReversed ? 7 : 3), shadowCard ? shadowCard.card.number : 1)
+  const luckyNumber = (numSeed % 9) + 1
+  const luckyDirection = DIRECTIONS[numSeed % DIRECTIONS.length]
+
   return {
     question,
     drawnCards,
@@ -698,8 +670,10 @@ export function generateFullReading(
     overallSummary,
     overallScore,
     dominantElement,
+    elementBalance,
     missingElements,
     missingElementAdvice,
+    astrologyInsight,
     timingForecast,
     shadowCardInsight,
     positionReadings,
@@ -710,6 +684,8 @@ export function generateFullReading(
     dontGuide,
     actionSteps,
     luckyColor: primaryCard.card.luckyColor,
+    luckyNumber,
+    luckyDirection,
     affirmation: primaryCard.card.affirmation,
     combinationCountLabel: getCombinationCountLabel(question.cardCount),
   }

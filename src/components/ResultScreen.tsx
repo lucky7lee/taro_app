@@ -331,32 +331,89 @@ export const ResultScreen: React.FC<ResultScreenProps> = ({
         })}
       </section>
 
-      {/* Authentic Tarot Timing Forecast & Missing Element Balance */}
-      <section className="glass-panel" style={{ padding: '18px 16px', display: 'flex', flexDirection: 'column', gap: 12 }}>
-        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
-          <div style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: '0.82rem', fontWeight: 700, color: 'var(--gold-bright)' }}>
-            <Clock size={14} />
-            <span>예상 흐름 시기</span>
+      {/* Authentic Tarot Timing Forecast, 4-Element Balance & Astrology */}
+      <section className="glass-panel" style={{ padding: '18px 16px', display: 'flex', flexDirection: 'column', gap: 14 }}>
+        <div>
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, marginBottom: 6 }}>
+            <div style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: '0.82rem', fontWeight: 700, color: 'var(--gold-bright)' }}>
+              <Clock size={14} />
+              <span>예상 흐름 시기</span>
+            </div>
+            <span className="slot-chip" style={{ color: 'var(--gold-bright)', border: '1px solid rgba(232,196,122,0.34)' }}>
+              {reading.timingForecast.paceLabel}
+            </span>
           </div>
-          <span className="slot-chip" style={{ color: 'var(--gold-bright)', border: '1px solid rgba(232,196,122,0.34)' }}>
-            {reading.timingForecast.paceLabel}
-          </span>
+          <div className="serif-title" style={{ fontSize: '1rem', marginBottom: 4 }}>
+            {reading.timingForecast.windowLabel}
+          </div>
+          <p style={{ margin: 0, fontSize: '0.85rem', color: 'var(--text-secondary)', lineHeight: 1.65 }}>
+            {reading.timingForecast.detail}
+          </p>
         </div>
 
-        <div className="serif-title" style={{ fontSize: '1rem' }}>
-          {reading.timingForecast.windowLabel}
-        </div>
-        <p style={{ margin: 0, fontSize: '0.85rem', color: 'var(--text-secondary)', lineHeight: 1.65 }}>
-          {reading.timingForecast.detail}
-        </p>
-
+        {/* 4-Element Energy Balance */}
         <div style={{ paddingTop: 12, borderTop: '1px solid var(--border-subtle)' }}>
-          <div style={{ fontSize: '0.76rem', color: 'var(--sky)', fontWeight: 700, marginBottom: 4 }}>
-            ✦ 균형 보완 포인트
+          <div style={{ fontSize: '0.78rem', color: 'var(--gold)', fontWeight: 700, marginBottom: 8 }}>
+            ✦ 4원소 에너지 분포 & 균형 보완
           </div>
-          <p style={{ margin: 0, fontSize: '0.84rem', color: 'var(--text-secondary)', lineHeight: 1.62 }}>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 6, marginBottom: 10 }}>
+            {reading.elementBalance.map((el) => (
+              <div
+                key={el.element}
+                style={{
+                  padding: '7px 4px',
+                  borderRadius: 10,
+                  background: 'rgba(255,255,255,0.04)',
+                  border: el.count > 0 ? `1px solid ${el.color}55` : '1px solid rgba(255,255,255,0.06)',
+                  textAlign: 'center',
+                }}
+              >
+                <div style={{ fontSize: '0.72rem', color: el.color, fontWeight: 700 }}>
+                  {el.symbol} {el.label}
+                </div>
+                <div style={{ fontSize: '0.82rem', fontWeight: 700, marginTop: 2 }}>
+                  {el.pct}%
+                </div>
+              </div>
+            ))}
+          </div>
+          <p style={{ margin: 0, fontSize: '0.83rem', color: 'var(--text-secondary)', lineHeight: 1.62 }}>
             {reading.missingElementAdvice}
           </p>
+        </div>
+
+        {/* Astrology & Planetary Resonance */}
+        <div style={{ paddingTop: 12, borderTop: '1px solid var(--border-subtle)' }}>
+          <div style={{ fontSize: '0.78rem', color: '#C9A8F8', fontWeight: 700, marginBottom: 4 }}>
+            ✦ 점성학 행성 공명 · {reading.astrologyInsight.title}
+          </div>
+          <p style={{ margin: 0, fontSize: '0.83rem', color: 'var(--text-secondary)', lineHeight: 1.62 }}>
+            {reading.astrologyInsight.body}
+          </p>
+        </div>
+
+        {/* Lucky Number & Direction */}
+        <div
+          style={{
+            display: 'grid',
+            gridTemplateColumns: '1fr 1fr',
+            gap: 8,
+            paddingTop: 10,
+            borderTop: '1px solid var(--border-subtle)',
+          }}
+        >
+          <div style={{ padding: '8px 10px', borderRadius: 10, background: 'rgba(255,255,255,0.04)', textAlign: 'center' }}>
+            <div style={{ fontSize: '0.68rem', color: 'var(--text-muted)' }}>행운의 숫자</div>
+            <div style={{ fontSize: '0.92rem', fontWeight: 700, color: 'var(--gold-bright)', marginTop: 2 }}>
+              {reading.luckyNumber}
+            </div>
+          </div>
+          <div style={{ padding: '8px 10px', borderRadius: 10, background: 'rgba(255,255,255,0.04)', textAlign: 'center' }}>
+            <div style={{ fontSize: '0.68rem', color: 'var(--text-muted)' }}>행운의 방위</div>
+            <div style={{ fontSize: '0.82rem', fontWeight: 600, color: 'var(--text-primary)', marginTop: 3 }}>
+              {reading.luckyDirection}
+            </div>
+          </div>
         </div>
       </section>
 
